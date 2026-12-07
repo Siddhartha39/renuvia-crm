@@ -91,6 +91,8 @@ export async function createCustomer(data, user) {
   const customerRecord = {
     customerId,
     fullName: data.fullName?.trim() || 'Unknown',
+    contactPersonName: data.contactPersonName?.trim() || '',
+    designation: data.designation?.trim() || '',
     phone: data.phone?.trim() || '',
     normalizedPhone: normPhone,
     alternatePhone: data.alternatePhone?.trim() || '',
@@ -300,11 +302,13 @@ function filterAndSearchCustomers(list, { category, status, assignedTo, search }
 
     results = results.filter(cust => {
       const nameMatch = cust.fullName?.toLowerCase().includes(term);
+      const contactMatch = cust.contactPersonName?.toLowerCase().includes(term);
+      const desigMatch = cust.designation?.toLowerCase().includes(term);
       const idMatch = cust.customerId?.toLowerCase().includes(term);
       const reqMatch = cust.requirement?.toLowerCase().includes(term);
       const phoneMatch = cust.phone?.includes(term) || (normTerm && cust.normalizedPhone?.includes(normTerm));
       const emailMatch = cust.email?.toLowerCase().includes(term);
-      return nameMatch || idMatch || reqMatch || phoneMatch || emailMatch;
+      return nameMatch || contactMatch || desigMatch || idMatch || reqMatch || phoneMatch || emailMatch;
     });
   }
 

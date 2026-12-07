@@ -129,6 +129,18 @@ export function CustomerDetailPage() {
               <LeadStatusBadge status={customer.leadStatus} />
             </div>
 
+            {(customer.contactPersonName || customer.designation) && (
+              <div className="flex flex-wrap items-center gap-2 text-sm font-display font-semibold text-foreground/85">
+                <User className="w-4 h-4 text-accent" />
+                <span>{customer.contactPersonName || 'Contact Person'}</span>
+                {customer.designation && (
+                  <span className="text-xs font-body font-bold text-accent bg-background shadow-neu-pressed-sm px-2.5 py-0.5 rounded-lg">
+                    {customer.designation}
+                  </span>
+                )}
+              </div>
+            )}
+
             <div className="flex flex-wrap items-center gap-4 text-sm font-body text-muted">
               <a
                 href={`tel:${customer.phone}`}
@@ -240,8 +252,16 @@ export function CustomerDetailPage() {
             </h3>
             <div className="space-y-3 text-sm font-body">
               <div className="flex justify-between py-1 border-b border-muted/10">
-                <span className="text-muted">Full Name</span>
+                <span className="text-muted">Client / Company Name</span>
                 <span className="font-semibold text-foreground">{customer.fullName}</span>
+              </div>
+              <div className="flex justify-between py-1 border-b border-muted/10">
+                <span className="text-muted">Contact Person Name</span>
+                <span className="font-semibold text-foreground">{customer.contactPersonName || '—'}</span>
+              </div>
+              <div className="flex justify-between py-1 border-b border-muted/10">
+                <span className="text-muted">Designation</span>
+                <span className="font-medium text-foreground">{customer.designation || '—'}</span>
               </div>
               <div className="flex justify-between py-1 border-b border-muted/10">
                 <span className="text-muted">Primary Phone</span>

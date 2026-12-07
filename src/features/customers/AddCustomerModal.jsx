@@ -46,6 +46,8 @@ export function AddCustomerModal({
 
   const initialForm = {
     fullName: '',
+    contactPersonName: '',
+    designation: '',
     phone: '',
     alternatePhone: '',
     whatsAppNumber: '',
@@ -136,7 +138,7 @@ export function AddCustomerModal({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Input
             label="Client / Company Name"
-            placeholder="e.g. TechCorp Solutions / Rajiv Sharma"
+            placeholder="e.g. TechCorp Solutions"
             required
             value={form.fullName}
             onChange={(e) => handleChange('fullName', e.target.value)}
@@ -152,6 +154,23 @@ export function AddCustomerModal({
             onChange={(e) => handleChange('phone', e.target.value)}
             onBlur={handlePhoneBlur}
             error={errors.phone}
+          />
+        </div>
+
+        {/* Contact Person & Designation */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <Input
+            label="Contact Person Name"
+            placeholder="e.g. Rajiv Sharma"
+            value={form.contactPersonName}
+            onChange={(e) => handleChange('contactPersonName', e.target.value)}
+          />
+
+          <Input
+            label="Designation"
+            placeholder="e.g. IT Head / Facility Manager"
+            value={form.designation}
+            onChange={(e) => handleChange('designation', e.target.value)}
           />
         </div>
 

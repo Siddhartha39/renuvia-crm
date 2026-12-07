@@ -174,7 +174,7 @@ export function AllLeadsPage({ forcedCategory = null }) {
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none" />
             <input
               type="text"
-              placeholder="Search by client, phone, RR-ID, or e-waste scope..."
+              placeholder="Search by client, contact person, designation, phone, RR-ID..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full bg-background text-foreground shadow-neu-pressed rounded-2xl pl-10 pr-4 py-2.5 text-sm font-body border-0 outline-none transition-all placeholder:text-muted/60 focus:shadow-neu-pressed-deep focus:ring-2 focus:ring-accent focus:ring-offset-2 focus:ring-offset-background"
@@ -320,6 +320,12 @@ export function AllLeadsPage({ forcedCategory = null }) {
                         >
                           {cust.fullName}
                         </div>
+                        {(cust.contactPersonName || cust.designation) && (
+                          <div className="text-xs font-medium text-foreground/80 mt-0.5">
+                            {cust.contactPersonName || '—'}
+                            {cust.designation ? ` • ${cust.designation}` : ''}
+                          </div>
+                        )}
                         <div className="text-xs text-muted">{cust.city || 'Kanpur'}</div>
                       </td>
                       <td className="py-3.5 px-4">

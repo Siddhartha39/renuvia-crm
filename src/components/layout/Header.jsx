@@ -197,6 +197,11 @@ export function Header({
                           </span>
                         </div>
                         <div className="text-xs font-body text-muted flex items-center gap-2 mt-0.5">
+                          {cust.contactPersonName && (
+                            <span className="font-semibold text-foreground/80">
+                              {cust.contactPersonName}{cust.designation ? ` (${cust.designation})` : ''} •
+                            </span>
+                          )}
                           <span>📞 {cust.phone}</span>
                           {cust.requirement && <span>• {cust.requirement}</span>}
                         </div>

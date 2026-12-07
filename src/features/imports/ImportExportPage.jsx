@@ -51,6 +51,8 @@ export function ImportExportPage() {
   // Column Mapping State
   const [columnMapping, setColumnMapping] = useState({
     fullName: '',
+    contactPersonName: '',
+    designation: '',
     phone: '',
     alternatePhone: '',
     email: '',
@@ -225,9 +227,19 @@ export function ImportExportPage() {
       const refreshedMap = await getExistingCustomerPhoneMap();
       setExistingPhoneMap(refreshedMap);
 
-      toast.success(
-        `Import complete! ${summary.imported} added, ${summary.updated} updated, ${summary.skipped} skipped.`
-      );
+      if (summary.failed > 0 && summary.imported === 0 && summary.updated === 0) {
+        toast.error(
+          `Import failed for ${summary.failed} records: ${summary.errors?.[0]?.error || 'Check database permissions.'}`
+        );
+      } else if (summary.failed > 0) {
+        toast.warning(
+          `Import finished with errors: ${summary.imported} added, ${summary.updated} updated, ${summary.failed} failed.`
+        );
+      } else {
+        toast.success(
+          `Import complete! ${summary.imported} added, ${summary.updated} updated, ${summary.skipped} skipped.`
+        );
+      }
     } catch (err) {
       console.error('Import failed:', err);
       toast.error('Import error: ' + err.message);
@@ -302,6 +314,8 @@ export function ImportExportPage() {
       const formatted = customers.map((c) => ({
         CustomerID: c.customerId || '',
         FullName: c.fullName || '',
+        ContactPersonName: c.contactPersonName || '',
+        Designation: c.designation || '',
         MobilePhone: c.phone || '',
         AlternatePhone: c.alternatePhone || '',
         Email: c.email || '',
@@ -672,13 +686,47 @@ export function ImportExportPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 text-xs font-body">
                     {/* Full Name */}
                     <div>
-                      <label className="font-semibold block mb-1 text-[#3D4852]">Customer Name *</label>
+                      <label className="font-semibold block mb-1 text-[#3D4852]">Client / Company Name *</label>
                       <select
                         className="w-full text-xs py-2 px-3 rounded-xl shadow-neu-pressed bg-[#E0E5EC] text-[#3D4852] border-0 focus:outline-none font-medium"
                         value={columnMapping.fullName}
                         onChange={(e) => setColumnMapping({ ...columnMapping, fullName: e.target.value })}
                       >
                         <option value="">-- Select Column --</option>
+                        {currentSheetHeaders.map((h) => (
+                          <option key={h} value={h}>
+                            {h}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* Contact Person Name */}
+                    <div>
+                      <label className="font-semibold block mb-1 text-[#3D4852]">Contact Person Name</label>
+                      <select
+                        className="w-full text-xs py-2 px-3 rounded-xl shadow-neu-pressed bg-[#E0E5EC] text-[#3D4852] border-0 focus:outline-none font-medium"
+                        value={columnMapping.contactPersonName}
+                        onChange={(e) => setColumnMapping({ ...columnMapping, contactPersonName: e.target.value })}
+                      >
+                        <option value="">-- (Optional) --</option>
+                        {currentSheetHeaders.map((h) => (
+                          <option key={h} value={h}>
+                            {h}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* Designation */}
+                    <div>
+                      <label className="font-semibold block mb-1 text-[#3D4852]">Designation</label>
+                      <select
+                        className="w-full text-xs py-2 px-3 rounded-xl shadow-neu-pressed bg-[#E0E5EC] text-[#3D4852] border-0 focus:outline-none font-medium"
+                        value={columnMapping.designation}
+                        onChange={(e) => setColumnMapping({ ...columnMapping, designation: e.target.value })}
+                      >
+                        <option value="">-- (Optional) --</option>
                         {currentSheetHeaders.map((h) => (
                           <option key={h} value={h}>
                             {h}
@@ -1041,59 +1089,104 @@ export function ImportExportPage() {
                 )}
 
                 {/* 4. Import Results Report */}
-                {importResults && (
-                  <div className="p-6 rounded-2xl shadow-neu-pressed bg-[#E0E5EC] border-l-4 border-emerald-500 text-xs font-body space-y-3">
-                    <div className="font-heading font-bold text-base text-emerald-800 flex items-center justify-between">
-                      <span className="flex items-center gap-2">
-                        <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-                        Batch Import Completed Successfully!
-                      </span>
-                      {importResults.rejectedRecords?.length > 0 && (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          icon={Download}
-                          onClick={handleDownloadRejectedCSV}
-                          className="text-xs"
-                        >
-                          Download Rejections CSV
-                        </Button>
+                {importResults && (() => {
+                  const totalSucceeded = (importResults.imported || 0) + (importResults.updated || 0);
+                  const hasFailures = importResults.failed > 0;
+                  const allFailed = hasFailures && totalSucceeded === 0;
+                  const hasPermissionError = importResults.errors?.some((err) =>
+                    String(err.error || '').toLowerCase().includes('permission')
+                  );
+
+                  return (
+                    <div
+                      className={`p-6 rounded-2xl shadow-neu-pressed bg-[#E0E5EC] border-l-4 text-xs font-body space-y-3 ${
+                        allFailed
+                          ? 'border-rose-500'
+                          : hasFailures
+                          ? 'border-amber-500'
+                          : 'border-emerald-500'
+                      }`}
+                    >
+                      <div
+                        className={`font-heading font-bold text-base flex items-center justify-between ${
+                          allFailed
+                            ? 'text-rose-700'
+                            : hasFailures
+                            ? 'text-amber-700'
+                            : 'text-emerald-800'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2">
+                          {allFailed || hasFailures ? (
+                            <AlertTriangle
+                              className={`w-5 h-5 ${allFailed ? 'text-rose-600' : 'text-amber-600'}`}
+                            />
+                          ) : (
+                            <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                          )}
+                          {allFailed
+                            ? 'Batch Import Failed'
+                            : hasFailures
+                            ? 'Batch Import Completed with Errors'
+                            : 'Batch Import Completed Successfully!'}
+                        </span>
+                        {importResults.rejectedRecords?.length > 0 && (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            icon={Download}
+                            onClick={handleDownloadRejectedCSV}
+                            className="text-xs"
+                          >
+                            Download Rejections CSV
+                          </Button>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 font-mono text-xs">
+                        <div className="p-2 rounded-xl shadow-neu-flat bg-[#E0E5EC]">
+                          <span className="text-[#6B7280] block text-[10px]">NEW ADDED</span>
+                          <strong className="text-emerald-700 text-base">{importResults.imported}</strong>
+                        </div>
+                        <div className="p-2 rounded-xl shadow-neu-flat bg-[#E0E5EC]">
+                          <span className="text-[#6B7280] block text-[10px]">UPDATED</span>
+                          <strong className="text-[#6C63FF] text-base">{importResults.updated}</strong>
+                        </div>
+                        <div className="p-2 rounded-xl shadow-neu-flat bg-[#E0E5EC]">
+                          <span className="text-[#6B7280] block text-[10px]">SKIPPED</span>
+                          <strong className="text-[#F6AD55] text-base">{importResults.skipped}</strong>
+                        </div>
+                        <div className="p-2 rounded-xl shadow-neu-flat bg-[#E0E5EC]">
+                          <span className="text-[#6B7280] block text-[10px]">FAILED</span>
+                          <strong className="text-rose-600 text-base">{importResults.failed}</strong>
+                        </div>
+                      </div>
+
+                      {importResults.errors.length > 0 && (
+                        <div className="mt-2 text-rose-600 space-y-2">
+                          <strong>Errors encountered during batch writes:</strong>
+                          <ul className="list-disc pl-4 space-y-0.5 max-h-24 overflow-y-auto font-mono text-[11px]">
+                            {importResults.errors.map((err, i) => (
+                              <li key={i}>
+                                Batch {err.chunk}: {err.error}
+                              </li>
+                            ))}
+                          </ul>
+                          {hasPermissionError && (
+                            <div className="p-3 rounded-xl bg-rose-50/80 border border-rose-200 text-rose-800 text-[11px] leading-relaxed">
+                              <strong>Firestore Permissions Fix Required:</strong> Your Firebase project{' '}
+                              <code className="font-mono font-bold">renuvia-crm</code> is blocking database writes.
+                              Open <strong>Firebase Console → Firestore Database → Rules</strong>, paste the rules from{' '}
+                              <code className="font-mono">firestore.rules</code> (or{' '}
+                              <code className="font-mono">allow read, write: if request.auth != null;</code>), and click{' '}
+                              <strong>Publish</strong>.
+                            </div>
+                          )}
+                        </div>
                       )}
                     </div>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 font-mono text-xs">
-                      <div className="p-2 rounded-xl shadow-neu-flat bg-[#E0E5EC]">
-                        <span className="text-[#6B7280] block text-[10px]">NEW ADDED</span>
-                        <strong className="text-emerald-700 text-base">{importResults.imported}</strong>
-                      </div>
-                      <div className="p-2 rounded-xl shadow-neu-flat bg-[#E0E5EC]">
-                        <span className="text-[#6B7280] block text-[10px]">UPDATED</span>
-                        <strong className="text-[#6C63FF] text-base">{importResults.updated}</strong>
-                      </div>
-                      <div className="p-2 rounded-xl shadow-neu-flat bg-[#E0E5EC]">
-                        <span className="text-[#6B7280] block text-[10px]">SKIPPED</span>
-                        <strong className="text-[#F6AD55] text-base">{importResults.skipped}</strong>
-                      </div>
-                      <div className="p-2 rounded-xl shadow-neu-flat bg-[#E0E5EC]">
-                        <span className="text-[#6B7280] block text-[10px]">FAILED</span>
-                        <strong className="text-rose-600 text-base">{importResults.failed}</strong>
-                      </div>
-                    </div>
-
-                    {importResults.errors.length > 0 && (
-                      <div className="mt-2 text-rose-600 space-y-1">
-                        <strong>Errors encountered during batch writes:</strong>
-                        <ul className="list-disc pl-4 space-y-0.5 max-h-24 overflow-y-auto font-mono text-[11px]">
-                          {importResults.errors.map((err, i) => (
-                            <li key={i}>
-                              Batch {err.chunk}: {err.error}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                  </div>
-                )}
+                  );
+                })()}
               </div>
             )}
           </Card>

@@ -276,6 +276,8 @@ export async function parseSpreadsheetFile(file) {
 export function autoMapColumns(headers = []) {
   const map = {
     fullName: '',
+    contactPersonName: '',
+    designation: '',
     phone: '',
     alternatePhone: '',
     email: '',
@@ -295,8 +297,16 @@ export function autoMapColumns(headers = []) {
   headers.forEach((h) => {
     const lower = h.toLowerCase().replace(/[^a-z0-9]/g, '');
 
-    // Full Name
-    if (!map.fullName && (lower.includes('name') || lower.includes('customer') || lower.includes('client') || lower.includes('buyer') || lower.includes('contactperson'))) {
+    // Contact Person Name (check before fullName so "Contact Person Name" doesn't get swallowed by "name")
+    if (!map.contactPersonName && (lower.includes('contactperson') || lower.includes('poc') || lower.includes('personname') || lower.includes('representative'))) {
+      map.contactPersonName = h;
+    }
+    // Designation
+    else if (!map.designation && (lower.includes('designation') || lower.includes('jobtitle') || lower.includes('position') || lower === 'role' || lower === 'title')) {
+      map.designation = h;
+    }
+    // Full Name / Company / Client Name
+    else if (!map.fullName && (lower.includes('company') || lower.includes('organization') || lower.includes('name') || lower.includes('customer') || lower.includes('client') || lower.includes('buyer'))) {
       map.fullName = h;
     }
     // Primary Mobile
@@ -376,6 +386,8 @@ export function analyzeImportRows({ rows = [], columnMapping = {}, existingPhone
 
     // 1. Extract values
     const rawName = columnMapping.fullName ? sanitizeCellValue(row[columnMapping.fullName]) : '';
+    const rawContactPerson = columnMapping.contactPersonName ? sanitizeCellValue(row[columnMapping.contactPersonName]) : '';
+    const rawDesignation = columnMapping.designation ? sanitizeCellValue(row[columnMapping.designation]) : '';
     const rawPhone = columnMapping.phone ? parsePhoneCell(row[columnMapping.phone]) : '';
     const rawAltPhone = columnMapping.alternatePhone ? parsePhoneCell(row[columnMapping.alternatePhone]) : '';
     const rawEmail = columnMapping.email ? sanitizeCellValue(row[columnMapping.email]) : '';
@@ -462,6 +474,8 @@ export function analyzeImportRows({ rows = [], columnMapping = {}, existingPhone
     const normalizedRecord = {
       rowNumber,
       fullName: rawName.trim(),
+      contactPersonName: rawContactPerson.trim(),
+      designation: rawDesignation.trim(),
       phone: normPhone || rawPhone,
       normalizedPhone: normPhone,
       alternatePhone: normAltPhone || rawAltPhone,
@@ -559,6 +573,8 @@ export function generateSampleWorkbook(format = 'xlsx') {
   const sampleData = [
     {
       'Customer Name': 'TechNova Solutions Ltd',
+      'Contact Person Name': 'Rajiv Sharma',
+      'Designation': 'IT Head',
       'Mobile Number': '9839012345',
       'Alternate Mobile': '9415012345',
       'Email': 'facility@technova.com',
@@ -576,6 +592,8 @@ export function generateSampleWorkbook(format = 'xlsx') {
     },
     {
       'Customer Name': 'Axis Capital Regional HQ',
+      'Contact Person Name': 'Neha Verma',
+      'Designation': 'Procurement Manager',
       'Mobile Number': '9839123456',
       'Alternate Mobile': '0512254321',
       'Email': 'it.procurement@axiscapital.in',
@@ -593,6 +611,8 @@ export function generateSampleWorkbook(format = 'xlsx') {
     },
     {
       'Customer Name': 'Apex Multi-Specialty Hospital',
+      'Contact Person Name': 'Dr. Arvind Mehta',
+      'Designation': 'Chief Operations Officer',
       'Mobile Number': '9839234567',
       'Alternate Mobile': '',
       'Email': 'admin@apexhospital.org',
@@ -610,6 +630,8 @@ export function generateSampleWorkbook(format = 'xlsx') {
     },
     {
       'Customer Name': 'UP Logistics & Freight Terminal',
+      'Contact Person Name': 'Vikram Singh',
+      'Designation': 'Facility Manager',
       'Mobile Number': '9415123456',
       'Alternate Mobile': '0512254322',
       'Email': 'ops@uplogistics.com',
@@ -627,6 +649,8 @@ export function generateSampleWorkbook(format = 'xlsx') {
     },
     {
       'Customer Name': 'Pratham Educational Foundation',
+      'Contact Person Name': 'Sunita Kapoor',
+      'Designation': 'Administrator',
       'Mobile Number': '9839345678',
       'Alternate Mobile': '',
       'Email': 'info@prathamfoundation.org',
@@ -657,6 +681,8 @@ export function generateSampleWorkbook(format = 'xlsx') {
   // Set column widths for readability
   ws['!cols'] = [
     { wch: 28 }, // Customer Name
+    { wch: 22 }, // Contact Person Name
+    { wch: 22 }, // Designation
     { wch: 16 }, // Mobile Number
     { wch: 16 }, // Alternate Mobile
     { wch: 28 }, // Email

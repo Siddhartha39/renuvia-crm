@@ -26,6 +26,8 @@ export function EditCustomerModal({
     if (customer) {
       setForm({
         fullName: customer.fullName || '',
+        contactPersonName: customer.contactPersonName || '',
+        designation: customer.designation || '',
         phone: customer.phone || '',
         alternatePhone: customer.alternatePhone || '',
         whatsAppNumber: customer.whatsAppNumber || '',
@@ -102,6 +104,22 @@ export function EditCustomerModal({
             value={form.phone || ''}
             onChange={(e) => handleChange('phone', e.target.value)}
             error={errors.phone}
+          />
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <Input
+            label="Contact Person Name"
+            placeholder="e.g. Rajiv Sharma"
+            value={form.contactPersonName || ''}
+            onChange={(e) => handleChange('contactPersonName', e.target.value)}
+          />
+
+          <Input
+            label="Designation"
+            placeholder="e.g. IT Head / Facility Manager"
+            value={form.designation || ''}
+            onChange={(e) => handleChange('designation', e.target.value)}
           />
         </div>
 

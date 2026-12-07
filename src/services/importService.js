@@ -120,6 +120,8 @@ export async function executeBulkImport({
             updatedBy: user?.email || 'Excel Import',
           };
 
+          if (record.contactPersonName) updatePayload.contactPersonName = record.contactPersonName;
+          if (record.designation) updatePayload.designation = record.designation;
           if (record.alternatePhone) updatePayload.alternatePhone = record.alternatePhone;
           if (record.email) updatePayload.email = record.email;
           if (record.city) updatePayload.city = record.city;
@@ -172,6 +174,8 @@ export async function executeBulkImport({
       const customerRecord = {
         customerId: newCustomerId,
         fullName: record.fullName,
+        contactPersonName: record.contactPersonName || '',
+        designation: record.designation || '',
         phone: record.phone,
         normalizedPhone: normPhone,
         alternatePhone: record.alternatePhone || '',
