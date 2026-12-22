@@ -4,6 +4,22 @@ import { AllLeadsPage } from './AllLeadsPage';
 /**
  * Neumorphic Soft UI Category Specific Lead Pages for Renuvia Recycling
  */
+export function NewLeadsPage() {
+  return (
+    <div className="space-y-6">
+      <div className="p-4 sm:p-5 bg-background shadow-neu-flat-sm rounded-2xl flex flex-wrap items-center justify-between gap-3 text-emerald-600 font-body">
+        <span className="font-display font-bold text-sm flex items-center gap-2">
+          ✨ New Leads Queue:
+        </span>
+        <span className="text-xs text-muted">
+          Newly uploaded or registered leads awaiting first contact and qualification.
+        </span>
+      </div>
+      <AllLeadsPage forcedStatus="New" />
+    </div>
+  );
+}
+
 export function HotLeadsPage() {
   return (
     <div className="space-y-6">

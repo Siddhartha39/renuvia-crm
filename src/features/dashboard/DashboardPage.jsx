@@ -26,6 +26,7 @@ import {
   PlusCircle,
   Check,
   TrendingUp,
+  Sparkles,
 } from 'lucide-react';
 import {
   PieChart,
@@ -147,7 +148,7 @@ export function DashboardPage() {
       </div>
 
       {/* KPI Cards Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-5">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-5">
         {/* Total Leads */}
         <div
           onClick={() => navigate('/leads')}
@@ -164,6 +165,25 @@ export function DashboardPage() {
           </div>
           <div className="text-xs font-body font-semibold text-accent flex items-center gap-1 mt-2">
             <span>View All Leads</span> <ArrowRight className="w-3 h-3" />
+          </div>
+        </div>
+
+        {/* New Leads */}
+        <div
+          onClick={() => navigate('/leads/new')}
+          className="p-6 bg-background shadow-neu-flat hover:shadow-neu-flat-hover hover:-translate-y-1 rounded-[32px] cursor-pointer transition-all duration-300 flex flex-col justify-between"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-display font-bold uppercase tracking-wider text-emerald-600">New Leads</span>
+            <div className="w-11 h-11 rounded-2xl bg-background shadow-neu-pressed flex items-center justify-center text-emerald-600">
+              <Sparkles className="w-5 h-5 stroke-[2]" />
+            </div>
+          </div>
+          <div className="text-3xl sm:text-4xl font-display font-extrabold text-emerald-600 mt-4 tracking-tight">
+            {stats.newLeads || 0}
+          </div>
+          <div className="text-xs font-body font-semibold text-emerald-600 flex items-center gap-1 mt-2">
+            <span>Uploaded / Uncontacted</span> <ArrowRight className="w-3 h-3" />
           </div>
         </div>
 

@@ -17,6 +17,7 @@ export async function getDashboardMetrics() {
       ]);
 
     let totalLeads = customers.length;
+    let newLeads = 0;
     let hotLeads = 0;
     let warmLeads = 0;
     let coldLeads = 0;
@@ -24,6 +25,7 @@ export async function getDashboardMetrics() {
     let convertedLeads = 0;
 
     customers.forEach(c => {
+      if (!c.leadStatus || c.leadStatus === 'New') newLeads++;
       if (c.leadCategory === 'Hot') hotLeads++;
       else if (c.leadCategory === 'Warm') warmLeads++;
       else if (c.leadCategory === 'Cold') coldLeads++;
@@ -59,6 +61,7 @@ export async function getDashboardMetrics() {
     return {
       stats: {
         totalLeads,
+        newLeads,
         hotLeads,
         warmLeads,
         coldLeads,
@@ -78,6 +81,7 @@ export async function getDashboardMetrics() {
     return {
       stats: {
         totalLeads: 0,
+        newLeads: 0,
         hotLeads: 0,
         warmLeads: 0,
         coldLeads: 0,

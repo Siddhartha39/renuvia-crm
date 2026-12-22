@@ -2,7 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
+import { Modal } from '../../components/ui/Modal';
+import { Input, Select } from '../../components/ui/Input';
 import { useAuth } from '../../context/AuthContext';
+import { createStaffMemberAccount } from '../../services/staffService';
 import { collection, getDocs, doc, updateDoc, writeBatch, serverTimestamp } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { toast } from 'sonner';
@@ -23,6 +26,7 @@ import {
   ShieldAlert,
   KeyRound,
   RefreshCw,
+  UserPlus,
 } from 'lucide-react';
 
 export function SettingsPage() {
@@ -33,6 +37,16 @@ export function SettingsPage() {
   const [loadingUsers, setLoadingUsers] = useState(false);
   const [processingUid, setProcessingUid] = useState(null);
   const [cleaningLeads, setCleaningLeads] = useState(false);
+
+  // Add Staff Modal state
+  const [isAddStaffOpen, setIsAddStaffOpen] = useState(false);
+  const [addingStaff, setAddingStaff] = useState(false);
+  const [staffForm, setStaffForm] = useState({
+    fullName: '',
+    email: '',
+    password: '',
+    role: 'employee',
+  });
 
   const handleCleanDefaultColdLeads = async () => {
     if (!isAdmin) return;
@@ -135,6 +149,30 @@ export function SettingsPage() {
       toast.error('Failed to update role: ' + err.message);
     } finally {
       setProcessingUid(null);
+    }
+  };
+
+  const handleCreateStaff = async (e) => {
+    e.preventDefault();
+    setAddingStaff(true);
+    try {
+      const created = await createStaffMemberAccount(staffForm, user);
+      toast.success(`Staff account created for ${created.displayName} (${created.email})!`);
+      setStaffForm({ fullName: '', email: '', password: '', role: 'employee' });
+      setIsAddStaffOpen(false);
+      fetchUsers();
+    } catch (err) {
+      let msg = err.message;
+      if (err.code === 'auth/email-already-in-use') {
+        msg = 'An account with this email already exists in Firebase Authentication.';
+      } else if (err.code === 'auth/invalid-email') {
+        msg = 'Please enter a valid email address.';
+      } else if (err.code === 'auth/weak-password') {
+        msg = 'Password must be at least 6 characters.';
+      }
+      toast.error(msg);
+    } finally {
+      setAddingStaff(false);
     }
   };
 
@@ -334,15 +372,25 @@ export function SettingsPage() {
                 </div>
               </div>
 
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={RefreshCw}
-                onClick={fetchUsers}
-                disabled={loadingUsers}
-              >
-                Refresh Staff List
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  icon={UserPlus}
+                  onClick={() => setIsAddStaffOpen(true)}
+                >
+                  Add Staff Member
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={RefreshCw}
+                  onClick={fetchUsers}
+                  disabled={loadingUsers}
+                >
+                  Refresh Staff List
+                </Button>
+              </div>
             </div>
 
             {/* Pending alert banner */}
@@ -474,6 +522,75 @@ export function SettingsPage() {
           </Card>
         )}
       </div>
+
+      {/* Add Staff Member Modal */}
+      <Modal
+        isOpen={isAddStaffOpen}
+        onClose={() => !addingStaff && setIsAddStaffOpen(false)}
+        title="Add New Staff Member"
+        subtitle="Create an active CRM login for a Renuvia Recycling team member"
+        maxWidth="max-w-lg"
+      >
+        <form onSubmit={handleCreateStaff} className="space-y-4">
+          <Input
+            label="Staff Full Name"
+            placeholder="e.g. Amit Verma"
+            required
+            value={staffForm.fullName}
+            onChange={(e) => setStaffForm({ ...staffForm, fullName: e.target.value })}
+          />
+
+          <Input
+            label="Work Email Address"
+            type="email"
+            placeholder="e.g. amit@renuviarecycling.com"
+            required
+            value={staffForm.email}
+            onChange={(e) => setStaffForm({ ...staffForm, email: e.target.value })}
+          />
+
+          <Input
+            label="Initial Login Password"
+            type="password"
+            placeholder="Minimum 6 characters"
+            required
+            value={staffForm.password}
+            onChange={(e) => setStaffForm({ ...staffForm, password: e.target.value })}
+          />
+
+          <Select
+            label="Access Role"
+            value={staffForm.role}
+            onChange={(e) => setStaffForm({ ...staffForm, role: e.target.value })}
+            options={[
+              { value: 'employee', label: '👤 Operations Officer (Staff)' },
+              { value: 'admin', label: '🛡️ Administrator (Full Control)' },
+            ]}
+          />
+
+          <div className="p-3.5 bg-background shadow-neu-pressed-sm rounded-2xl text-xs font-body text-muted leading-relaxed">
+            This account will be activated immediately so the staff member can sign in right away using their email and password.
+          </div>
+
+          <div className="flex justify-end gap-3 pt-3 border-t border-muted/20">
+            <Button
+              variant="muted"
+              onClick={() => setIsAddStaffOpen(false)}
+              disabled={addingStaff}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              icon={UserPlus}
+              disabled={addingStaff}
+            >
+              {addingStaff ? 'Creating Account...' : 'Create Staff Account'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

@@ -14,6 +14,7 @@ export function AppLayout() {
   const getPageInfo = (path) => {
     if (path === '/') return { title: 'CRM Dashboard', breadcrumbs: ['Renuvia Recycling', 'Dashboard'] };
     if (path === '/leads') return { title: 'All Leads Database', breadcrumbs: ['Master Database', 'All Leads'] };
+    if (path === '/leads/new') return { title: '✨ New Leads', breadcrumbs: ['Leads', 'New Leads'] };
     if (path === '/leads/hot') return { title: '🔥 Hot Leads', breadcrumbs: ['Leads', 'Hot Leads'] };
     if (path === '/leads/warm') return { title: '⚡ Warm Leads', breadcrumbs: ['Leads', 'Warm Leads'] };
     if (path === '/leads/cold') return { title: '❄️ Cold Leads', breadcrumbs: ['Leads', 'Cold Leads'] };

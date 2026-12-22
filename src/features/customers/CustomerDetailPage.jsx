@@ -7,6 +7,7 @@ import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { CallModal } from '../calls/CallModal';
 import { EditCustomerModal } from './EditCustomerModal';
+import { TransferLeadModal } from './TransferLeadModal';
 import { RescheduleModal } from '../followups/RescheduleModal';
 import { getCustomerById } from '../../services/customerService';
 import { getCallLogsByCustomer } from '../../services/callService';
@@ -26,6 +27,7 @@ import {
   ArrowLeft,
   Edit,
   CalendarClock,
+  ArrowLeftRight,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -47,6 +49,7 @@ export function CustomerDetailPage() {
   // Modals
   const [isCallModalOpen, setIsCallModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
   const [activeRescheduleTask, setActiveRescheduleTask] = useState(null);
 
   const fetchCustomerDetails = async () => {
@@ -190,6 +193,14 @@ export function CustomerDetailPage() {
               onClick={() => setIsEditModalOpen(true)}
             >
               Edit Profile
+            </Button>
+            <Button
+              variant="muted"
+              icon={ArrowLeftRight}
+              size="md"
+              onClick={() => setIsTransferModalOpen(true)}
+            >
+              Transfer Lead
             </Button>
           </div>
         </div>
@@ -553,6 +564,13 @@ export function CustomerDetailPage() {
         onClose={() => setIsCallModalOpen(false)}
         customer={customer}
         onCallLogged={fetchCustomerDetails}
+      />
+
+      <TransferLeadModal
+        isOpen={isTransferModalOpen}
+        onClose={() => setIsTransferModalOpen(false)}
+        customer={customer}
+        onLeadTransferred={fetchCustomerDetails}
       />
 
       <EditCustomerModal

@@ -19,6 +19,7 @@ import {
   ChevronRight,
   ShieldCheck,
   UserCheck,
+  Sparkles,
 } from 'lucide-react';
 import { getTodayFollowUps, getOverdueFollowUps } from '../../services/followUpService';
 
@@ -51,6 +52,7 @@ export function Sidebar({ isOpen, setIsOpen, isMobile, setIsMobileOpen }) {
   const navItems = [
     { name: 'Dashboard', path: '/', icon: LayoutDashboard },
     { name: 'All Leads', path: '/leads', icon: Users },
+    { name: 'New Leads', path: '/leads/new', icon: Sparkles, color: 'text-emerald-600' },
     { name: 'Hot Leads', path: '/leads/hot', icon: Flame, color: 'text-red-500' },
     { name: 'Warm Leads', path: '/leads/warm', icon: Zap, color: 'text-amber-500' },
     { name: 'Cold Leads', path: '/leads/cold', icon: Snowflake, color: 'text-blue-500' },

@@ -218,6 +218,72 @@ export async function updateCustomer(docId, updates, user) {
 }
 
 /**
+ * Transfer a lead from current staff member to another staff member
+ */
+export async function transferLead(docId, { targetEmail, targetName, note = '' }, user) {
+  if (!docId || !targetEmail) {
+    throw new Error('Target staff member is required for lead transfer.');
+  }
+
+  const customerRef = doc(db, CUSTOMERS_COLLECTION, docId);
+  const existingSnap = await getDoc(customerRef);
+  const existingData = existingSnap.exists() ? existingSnap.data() : {};
+  const previousAssignee = existingData.assignedTo || 'Unassigned';
+
+  const updatePayload = {
+    assignedTo: targetEmail.trim(),
+    assignedToName: targetName?.trim() || targetEmail.split('@')[0],
+    lastTransferredBy: user?.email || 'System',
+    lastTransferredAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    updatedBy: user?.email || 'System',
+  };
+
+  if (note.trim()) {
+    const prefix = existingData.internalNotes ? `${existingData.internalNotes}\n` : '';
+    updatePayload.internalNotes = `${prefix}[Lead Transfer ${previousAssignee} → ${targetEmail}]: ${note.trim()}`;
+  }
+
+  await updateDoc(customerRef, updatePayload);
+
+  // Sync all pending follow-up tasks for this customer to the new staff member
+  try {
+    const fQuery = query(
+      collection(db, 'followUps'),
+      where('customerId', '==', docId),
+      where('status', '==', 'Pending')
+    );
+    const fSnap = await getDocs(fQuery);
+    await Promise.all(
+      fSnap.docs.map((fDoc) =>
+        updateDoc(fDoc.ref, {
+          assignedTo: targetEmail.trim(),
+          updatedAt: serverTimestamp(),
+        })
+      )
+    );
+  } catch (fErr) {
+    console.warn('Could not sync follow-up task assignment during transfer:', fErr);
+  }
+
+  await logAudit({
+    action: 'TRANSFER_LEAD',
+    targetType: 'customer',
+    targetId: docId,
+    targetName: existingData.fullName || 'Client',
+    details: {
+      fromStaff: previousAssignee,
+      toStaff: targetEmail.trim(),
+      toStaffName: targetName?.trim() || '',
+      note: note.trim(),
+    },
+    user,
+  });
+
+  return { id: docId, ...existingData, ...updatePayload };
+}
+
+/**
  * Delete a customer record (Admin only)
  */
 export async function deleteCustomer(docId, user) {

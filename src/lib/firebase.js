@@ -3,7 +3,7 @@ import { getAnalytics, isSupported } from "firebase/analytics";
 import { getAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 
-const firebaseConfig = {
+export const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || "AIzaSyAgKIE1gqLjsgbvLcoOEBMHudFNWKkxQcA",
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || "renuvia-crm.firebaseapp.com",
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || "renuvia-crm",

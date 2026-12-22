@@ -4,7 +4,7 @@ import { useAuth, isMasterAdminEmail } from '../context/AuthContext';
 import { AppLayout } from '../components/layout/AppLayout';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { AllLeadsPage } from '../features/customers/AllLeadsPage';
-import { HotLeadsPage, WarmLeadsPage, ColdLeadsPage } from '../features/customers/CategoryLeadsPage';
+import { HotLeadsPage, WarmLeadsPage, ColdLeadsPage, NewLeadsPage } from '../features/customers/CategoryLeadsPage';
 import { CustomerDetailPage } from '../features/customers/CustomerDetailPage';
 import { FollowUpsPage } from '../features/followups/FollowUpsPage';
 import { FollowUpCalendarPage } from '../features/followups/FollowUpCalendarPage';
@@ -158,6 +158,7 @@ export function AppRouter() {
       >
         <Route index element={<DashboardPage />} />
         <Route path="leads" element={<AllLeadsPage />} />
+        <Route path="leads/new" element={<NewLeadsPage />} />
         <Route path="leads/hot" element={<HotLeadsPage />} />
         <Route path="leads/warm" element={<WarmLeadsPage />} />
         <Route path="leads/cold" element={<ColdLeadsPage />} />

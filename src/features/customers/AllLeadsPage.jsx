@@ -8,6 +8,7 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { CallModal } from '../calls/CallModal';
 import { EditCustomerModal } from './EditCustomerModal';
+import { TransferLeadModal } from './TransferLeadModal';
 import { getCustomers, deleteCustomer } from '../../services/customerService';
 import { formatKolkataDate, formatINR } from '../../utils/dates';
 import { useAuth } from '../../context/AuthContext';
@@ -25,13 +26,14 @@ import {
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
+  ArrowLeftRight,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
 /**
  * Neumorphic Soft UI Master Customer Database
  */
-export function AllLeadsPage({ forcedCategory = null }) {
+export function AllLeadsPage({ forcedCategory = null, forcedStatus = null }) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { user, isAdmin } = useAuth();
@@ -41,7 +43,7 @@ export function AllLeadsPage({ forcedCategory = null }) {
   const [customers, setCustomers] = useState([]);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState(forcedCategory || searchParams.get('category') || 'All');
-  const [statusFilter, setStatusFilter] = useState(searchParams.get('status') || 'All');
+  const [statusFilter, setStatusFilter] = useState(forcedStatus || searchParams.get('status') || 'All');
   const [assignedFilter, setAssignedFilter] = useState('All');
   const [sortField, setSortField] = useState('createdAt');
   const [sortAsc, setSortAsc] = useState(false);
@@ -53,6 +55,7 @@ export function AllLeadsPage({ forcedCategory = null }) {
   // Modals
   const [callingCustomer, setCallingCustomer] = useState(null);
   const [editingCustomer, setEditingCustomer] = useState(null);
+  const [transferringCustomer, setTransferringCustomer] = useState(null);
   const [deletingCustomer, setDeletingCustomer] = useState(null);
 
   const fetchLeads = async () => {
@@ -61,7 +64,7 @@ export function AllLeadsPage({ forcedCategory = null }) {
       // Fetch all leads without artificial truncation limit
       const list = await getCustomers({
         category: forcedCategory || (categoryFilter === 'All' ? null : categoryFilter),
-        status: statusFilter === 'All' ? null : statusFilter,
+        status: forcedStatus || (statusFilter === 'All' ? null : statusFilter),
         assignedTo: assignedFilter === 'Me' ? user?.email : null,
         search,
       });
@@ -139,7 +142,11 @@ export function AllLeadsPage({ forcedCategory = null }) {
       <div className="p-6 sm:p-8 bg-background shadow-neu-flat rounded-[32px] flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl sm:text-3xl font-display font-extrabold text-foreground tracking-tight">
-            {forcedCategory ? `${forcedCategory} Leads` : 'Customer Master Database'}
+            {forcedCategory
+              ? `${forcedCategory} Leads`
+              : forcedStatus
+              ? `${forcedStatus} Leads`
+              : 'Customer Master Database'}
           </h2>
           <p className="text-sm font-body text-muted mt-1">
             Managing <strong className="text-accent font-bold">{customers.length}</strong> customer records in Kanpur workspace
@@ -197,19 +204,21 @@ export function AllLeadsPage({ forcedCategory = null }) {
           )}
 
           {/* Status Filter */}
-          <Select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            options={[
-              { value: 'All', label: 'All Lead Statuses' },
-              { value: 'New', label: 'New' },
-              { value: 'Contacted', label: 'Contacted' },
-              { value: 'Follow-up', label: 'Follow-up' },
-              { value: 'Converted', label: 'Converted' },
-              { value: 'Lost', label: 'Lost' },
-              { value: 'Do Not Contact', label: 'Do Not Contact' },
-            ]}
-          />
+          {!forcedStatus && (
+            <Select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              options={[
+                { value: 'All', label: 'All Lead Statuses' },
+                { value: 'New', label: 'New' },
+                { value: 'Contacted', label: 'Contacted' },
+                { value: 'Follow-up', label: 'Follow-up' },
+                { value: 'Converted', label: 'Converted' },
+                { value: 'Lost', label: 'Lost' },
+                { value: 'Do Not Contact', label: 'Do Not Contact' },
+              ]}
+            />
+          )}
 
           {/* Assigned Filter (My Leads vs All Leads) */}
           <Select
@@ -387,6 +396,13 @@ export function AllLeadsPage({ forcedCategory = null }) {
                           >
                             <Edit className="w-4 h-4" />
                           </button>
+                          <button
+                            onClick={() => setTransferringCustomer(cust)}
+                            className="w-8 h-8 rounded-xl bg-background shadow-neu-flat-sm hover:shadow-neu-flat active:shadow-neu-pressed-sm flex items-center justify-center text-amber-600 hover:text-amber-700 transition-all"
+                            title="Transfer Lead to Another Staff"
+                          >
+                            <ArrowLeftRight className="w-4 h-4" />
+                          </button>
                           {isAdmin && (
                             <button
                               onClick={() => setDeletingCustomer(cust)}
@@ -470,6 +486,13 @@ export function AllLeadsPage({ forcedCategory = null }) {
         onClose={() => setEditingCustomer(null)}
         customer={editingCustomer}
         onCustomerUpdated={fetchLeads}
+      />
+
+      <TransferLeadModal
+        isOpen={Boolean(transferringCustomer)}
+        onClose={() => setTransferringCustomer(null)}
+        customer={transferringCustomer}
+        onLeadTransferred={fetchLeads}
       />
 
       <ConfirmDialog
