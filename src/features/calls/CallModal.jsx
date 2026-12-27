@@ -6,7 +6,7 @@ import { LeadCategoryBadge } from '../../components/ui/Badge';
 import { getQuickScheduleDate, getKolkataTodayString } from '../../utils/dates';
 import { logCall } from '../../services/callService';
 import { useAuth } from '../../context/AuthContext';
-import { Phone, CheckCircle, AlertOctagon } from 'lucide-react';
+import { Phone, CheckCircle, AlertOctagon, MessageCircle, Mail } from 'lucide-react';
 import { toast } from 'sonner';
 
 const CALL_OUTCOMES = [
@@ -36,7 +36,8 @@ export function CallModal({
   const [loading, setLoading] = useState(false);
 
   // Form State
-  const [callOutcome, setCallOutcome] = useState('Interested');
+  const [channel, setChannel] = useState('Phone Call');
+  const [callOutcome, setCallOutcome] = useState('Interested (Quote Requested)');
   const [callDuration, setCallDuration] = useState('3 mins');
   const [feedback, setFeedback] = useState('');
   const [newCategory, setNewCategory] = useState('');
@@ -50,7 +51,8 @@ export function CallModal({
     if (customer) {
       setNewCategory(customer.leadCategory || '');
       setDoNotContact(customer.leadStatus === 'Do Not Contact');
-      setCallOutcome('Interested');
+      setChannel('Phone Call');
+      setCallOutcome('Interested (Quote Requested)');
       setFeedback('');
       setNextAction('');
       setNotes('');
@@ -73,6 +75,22 @@ export function CallModal({
 
   const handleQuickDate = (option) => {
     setNextFollowUpDate(getQuickScheduleDate(option));
+  };
+
+  const getWhatsAppUrl = () => {
+    const raw = (customer?.whatsAppNumber || customer?.phone || '').replace(/\D/g, '');
+    const digits = raw.length === 10 ? `91${raw}` : raw;
+    const contact = customer?.contactPersonName || customer?.fullName || 'Sir/Madam';
+    const msg = `Hello ${contact},\n\nGreetings from *Renuvia Recycling* (Certified E-Waste & Corporate ITAD Solutions). Following up regarding your organization's electronic waste recycling & secure data destruction requirements.\n\nPlease let us know a convenient time to connect.`;
+    return `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`;
+  };
+
+  const getMailtoUrl = () => {
+    if (!customer?.email) return '#';
+    const contact = customer?.contactPersonName || customer?.fullName || 'Team';
+    const subject = `Renuvia Recycling — Certified E-Waste & ITAD Proposal for ${customer.fullName}`;
+    const body = `Dear ${contact},\n\nGreetings from Renuvia Recycling.\n\nWe handle end-to-end corporate e-waste recycling, certified data destruction, and IT Asset Disposition (ITAD) with full compliance & Form-6 documentation.\n\nLet us know a convenient time to schedule a quick call or site assessment.\n\nBest regards,\n${user?.displayName || 'Operations Team'}\nRenuvia Recycling`;
+    return `mailto:${customer.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   };
 
   const handleSubmit = async (scheduleFollowUp = false) => {
@@ -98,6 +116,7 @@ export function CallModal({
         customerCustomId: customer.customerId,
         customerName: customer.fullName,
         customerPhone: customer.phone,
+        channel,
         callOutcome,
         callDuration,
         feedback: feedback.trim() || `Call outcome recorded: ${callOutcome}`,
@@ -163,6 +182,71 @@ export function CallModal({
             <span className="text-xs font-display font-bold uppercase tracking-wider text-muted">Current Category</span>
             <LeadCategoryBadge category={customer.leadCategory} size="sm" />
           </div>
+        </div>
+
+        {/* Direct Quick Connect: Call, WhatsApp, Email */}
+        <div className="grid grid-cols-3 gap-2.5">
+          <a
+            href={`tel:${customer.phone}`}
+            onClick={() => setChannel('Phone Call')}
+            className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-2xl bg-background shadow-neu-flat-sm hover:shadow-neu-flat active:shadow-neu-pressed-sm text-xs font-display font-bold text-accent transition-all"
+          >
+            <Phone className="w-4 h-4 shrink-0" />
+            <span>Call</span>
+          </a>
+
+          <a
+            href={getWhatsAppUrl()}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => setChannel('WhatsApp')}
+            className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-2xl bg-background shadow-neu-flat-sm hover:shadow-neu-flat active:shadow-neu-pressed-sm text-xs font-display font-bold text-emerald-600 transition-all"
+          >
+            <MessageCircle className="w-4 h-4 shrink-0" />
+            <span>WhatsApp</span>
+          </a>
+
+          {customer.email ? (
+            <a
+              href={getMailtoUrl()}
+              onClick={() => setChannel('Email')}
+              className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-2xl bg-background shadow-neu-flat-sm hover:shadow-neu-flat active:shadow-neu-pressed-sm text-xs font-display font-bold text-blue-600 transition-all"
+            >
+              <Mail className="w-4 h-4 shrink-0" />
+              <span>Email</span>
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={() => toast.info('No email address saved for this client. Add one in Edit Profile.')}
+              className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-2xl bg-background shadow-neu-pressed-sm text-xs font-display font-bold text-muted opacity-60 cursor-not-allowed"
+              title="No email address saved"
+            >
+              <Mail className="w-4 h-4 shrink-0" />
+              <span>No Email</span>
+            </button>
+          )}
+        </div>
+
+        {/* Interaction Channel Selector */}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-display font-bold uppercase tracking-wider text-muted mr-1">
+            Logged Via:
+          </span>
+          {['Phone Call', 'WhatsApp', 'Email'].map((ch) => (
+            <button
+              key={ch}
+              type="button"
+              onClick={() => setChannel(ch)}
+              className={`px-3 py-1 rounded-xl text-xs font-body font-bold transition-all ${
+                channel === ch
+                  ? 'bg-accent text-white shadow-neu-accent'
+                  : 'bg-background shadow-neu-flat-sm text-muted hover:text-foreground'
+              }`}
+            >
+              {ch}
+            </button>
+          ))}
         </div>
 
         {/* Call Details Grid */}

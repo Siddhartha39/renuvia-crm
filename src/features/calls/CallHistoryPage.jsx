@@ -8,6 +8,7 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { formatKolkataDateTime } from '../../utils/dates';
 import { collection, query, orderBy, limit, getDocs } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
+import { useAuth } from '../../context/AuthContext';
 import {
   PhoneCall,
   Search,
@@ -19,6 +20,7 @@ import {
  */
 export function CallHistoryPage() {
   const navigate = useNavigate();
+  const { user, isAdmin } = useAuth();
   const [loading, setLoading] = useState(true);
   const [callLogs, setCallLogs] = useState([]);
   const [search, setSearch] = useState('');
@@ -55,6 +57,10 @@ export function CallHistoryPage() {
 
   const filteredLogs = callLogs.filter((log) => {
     const matchOutcome = outcomeFilter === 'All' || log.callOutcome === outcomeFilter;
+    const matchScope =
+      isAdmin ||
+      !user?.email ||
+      log.employeeEmail?.trim().toLowerCase() === user.email.trim().toLowerCase();
     const term = search.trim().toLowerCase();
     const matchSearch =
       !term ||
@@ -63,7 +69,7 @@ export function CallHistoryPage() {
       log.feedback?.toLowerCase().includes(term) ||
       log.employeeName?.toLowerCase().includes(term);
 
-    return matchOutcome && matchSearch;
+    return matchOutcome && matchScope && matchSearch;
   });
 
   return (

@@ -4,6 +4,7 @@ import { Button } from '../ui/Button';
 import { getCustomers } from '../../services/customerService';
 import { getOverdueFollowUps, getTodayFollowUps } from '../../services/followUpService';
 import { LeadCategoryBadge } from '../ui/Badge';
+import { useTheme } from '../../context/ThemeContext';
 import {
   Menu,
   Search,
@@ -12,6 +13,8 @@ import {
   Clock,
   X,
   ChevronRight,
+  Moon,
+  Sun,
 } from 'lucide-react';
 
 /**
@@ -25,6 +28,7 @@ export function Header({
   onToggleMobileSidebar,
 }) {
   const navigate = useNavigate();
+  const { isDark, toggleTheme } = useTheme();
   const [currentDateTime, setCurrentDateTime] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
@@ -215,19 +219,34 @@ export function Header({
           )}
         </div>
 
-        {/* Right: Date Clock, Alerts, Quick Add Button */}
-        <div className="flex items-center gap-3 shrink-0">
+        {/* Right: Date Clock, Dark Mode, Alerts, Quick Add Button */}
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           {/* Kolkata Clock */}
           <div className="hidden xl:flex items-center gap-2 px-3.5 py-2 rounded-full bg-background shadow-neu-pressed-sm text-xs font-body text-muted font-medium">
             <Clock className="w-3.5 h-3.5 text-accent shrink-0" />
             <span>{currentDateTime || 'Kanpur, India'}</span>
           </div>
 
+          {/* Dark / Light Mode Toggle */}
+          <button
+            onClick={toggleTheme}
+            type="button"
+            className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-background shadow-neu-flat hover:shadow-neu-flat-hover active:shadow-neu-pressed-sm flex items-center justify-center text-foreground transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-accent"
+            title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+          >
+            {isDark ? (
+              <Sun className="w-5 h-5 text-amber-400 stroke-[2]" />
+            ) : (
+              <Moon className="w-5 h-5 text-foreground stroke-[2]" />
+            )}
+          </button>
+
           {/* Notifications Bell */}
           <div ref={notifRef} className="relative">
             <button
               onClick={() => setShowNotifications(!showNotifications)}
-              className="relative w-11 h-11 rounded-2xl bg-background shadow-neu-flat hover:shadow-neu-flat-hover active:shadow-neu-pressed-sm flex items-center justify-center text-foreground transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-accent"
+              className="relative w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-background shadow-neu-flat hover:shadow-neu-flat-hover active:shadow-neu-pressed-sm flex items-center justify-center text-foreground transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-accent"
               title="Follow-up Reminders"
             >
               <Bell className="w-5 h-5 text-foreground stroke-[2]" />
@@ -298,7 +317,7 @@ export function Header({
             )}
           </div>
 
-          {/* Quick Add Customer */}
+          {/* Quick Add Customer (Desktop + Mobile compact) */}
           <Button
             variant="primary"
             icon={UserPlus}
@@ -308,6 +327,15 @@ export function Header({
           >
             Add Customer
           </Button>
+          <button
+            type="button"
+            onClick={onOpenAddCustomer}
+            className="sm:hidden w-10 h-10 rounded-2xl bg-accent text-white shadow-neu-accent active:scale-95 flex items-center justify-center transition-all"
+            title="Add Customer"
+            aria-label="Add Customer"
+          >
+            <UserPlus className="w-5 h-5" />
+          </button>
         </div>
       </div>
     </header>

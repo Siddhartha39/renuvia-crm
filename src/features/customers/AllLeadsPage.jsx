@@ -220,15 +220,17 @@ export function AllLeadsPage({ forcedCategory = null, forcedStatus = null }) {
             />
           )}
 
-          {/* Assigned Filter (My Leads vs All Leads) */}
-          <Select
-            value={assignedFilter}
-            onChange={(e) => setAssignedFilter(e.target.value)}
-            options={[
-              { value: 'All', label: '👥 All Client Leads' },
-              { value: 'Me', label: '👤 Assigned to Me' },
-            ]}
-          />
+          {/* Assigned Filter (Admin can view All or Assigned to Me; Staff only sees their own) */}
+          {isAdmin && (
+            <Select
+              value={assignedFilter}
+              onChange={(e) => setAssignedFilter(e.target.value)}
+              options={[
+                { value: 'All', label: '👥 All Client Leads' },
+                { value: 'Me', label: '👤 Assigned to Me' },
+              ]}
+            />
+          )}
         </div>
 
         {/* View Controls: Row Count & Page Size Switcher */}

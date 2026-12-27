@@ -10,6 +10,7 @@ import {
   arrayUnion,
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
+import { getAccessScope, isRecordAssignedToCurrentUser } from '../lib/accessScope';
 import { getKolkataTodayString, isOverdueDate } from '../utils/dates';
 import { logAudit } from './auditService';
 
@@ -41,7 +42,12 @@ export async function getCompletedFollowUps() {
 async function getAllFollowUps() {
   try {
     const snap = await getDocs(query(collection(db, FOLLOW_UPS_COLLECTION), limit(500)));
-    return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const scope = getAccessScope();
+    if (!scope.isAdmin && scope.email) {
+      return list.filter(f => isRecordAssignedToCurrentUser(f.assignedTo));
+    }
+    return list;
   } catch (error) {
     console.error('Error fetching follow-ups from Firestore:', error);
     return [];

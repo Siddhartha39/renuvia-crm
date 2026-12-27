@@ -39,6 +39,49 @@
 }
 
 /* ==========================================================================
+   DARK MODE NEUMORPHIC THEME OVERRIDES
+   ========================================================================== */
+html.dark {
+  --background: #1B2028;
+  --foreground: #E5E7EB;
+  --muted: #9CA3AF;
+  --accent: #10B981;
+  --accent-light: #34D399;
+  --accent-secondary: #14B8A6;
+  --paper-white: #1B2028;
+  --sticky-yellow: #1B2028;
+
+  --shadow-neu-flat: 8px 8px 16px rgba(0, 0, 0, 0.55), -6px -6px 14px rgba(255, 255, 255, 0.05);
+  --shadow-neu-flat-hover: 10px 10px 20px rgba(0, 0, 0, 0.65), -8px -8px 16px rgba(255, 255, 255, 0.07);
+  --shadow-neu-flat-sm: 4px 4px 8px rgba(0, 0, 0, 0.5), -3px -3px 8px rgba(255, 255, 255, 0.05);
+  --shadow-neu-pressed: inset 5px 5px 10px rgba(0, 0, 0, 0.6), inset -4px -4px 8px rgba(255, 255, 255, 0.05);
+  --shadow-neu-pressed-deep: inset 8px 8px 16px rgba(0, 0, 0, 0.7), inset -6px -6px 12px rgba(255, 255, 255, 0.06);
+  --shadow-neu-pressed-sm: inset 3px 3px 6px rgba(0, 0, 0, 0.55), inset -2px -2px 5px rgba(255, 255, 255, 0.05);
+  --shadow-neu-accent: 6px 6px 14px rgba(0, 0, 0, 0.5), -4px -4px 12px rgba(16, 185, 129, 0.15);
+  --shadow-neu-accent-pressed: inset 4px 4px 8px rgba(0, 0, 0, 0.55), inset -3px -3px 8px rgba(52, 211, 153, 0.2);
+}
+
+/* Override literal hex utility classes used in sub-pages when dark mode is active */
+html.dark .bg-\[\#E0E5EC\] {
+  background-color: var(--background) !important;
+}
+html.dark .text-\[\#3D4852\] {
+  color: var(--foreground) !important;
+}
+html.dark .text-\[\#6B7280\] {
+  color: var(--muted) !important;
+}
+html.dark input,
+html.dark select,
+html.dark textarea {
+  color: var(--foreground);
+}
+html.dark ::-webkit-scrollbar-thumb {
+  background: #374151;
+  border-color: #1B2028;
+}
+
+/* ==========================================================================
    NEUMORPHIC CORE UTILITIES
    ========================================================================== */
 

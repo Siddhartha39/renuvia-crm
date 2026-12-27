@@ -9,6 +9,7 @@ import {
 } from 'firebase/auth';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
+import { setAccessScope } from '../lib/accessScope';
 import { logAudit } from '../services/auditService';
 
 const AuthContext = createContext(null);
@@ -250,6 +251,13 @@ export function AuthProvider({ children }) {
     isMasterAdminEmail(user?.email);
   const isEmployee = userProfile?.role === 'employee' || isAdmin;
   const isApproved = userProfile?.status === 'active' || isMasterAdminEmail(user?.email);
+
+  useEffect(() => {
+    setAccessScope({
+      email: user?.email || null,
+      isAdmin,
+    });
+  }, [user?.email, isAdmin]);
 
   return (
     <AuthContext.Provider

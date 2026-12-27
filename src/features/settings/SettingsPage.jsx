@@ -5,6 +5,7 @@ import { Button } from '../../components/ui/Button';
 import { Modal } from '../../components/ui/Modal';
 import { Input, Select } from '../../components/ui/Input';
 import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../context/ThemeContext';
 import { createStaffMemberAccount } from '../../services/staffService';
 import { collection, getDocs, doc, updateDoc, writeBatch, serverTimestamp } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
@@ -27,11 +28,14 @@ import {
   KeyRound,
   RefreshCw,
   UserPlus,
+  Moon,
+  Sun,
 } from 'lucide-react';
 
 export function SettingsPage() {
   const navigate = useNavigate();
   const { user, userProfile, isAdmin } = useAuth();
+  const { isDark, toggleTheme } = useTheme();
 
   const [usersList, setUsersList] = useState([]);
   const [loadingUsers, setLoadingUsers] = useState(false);
@@ -195,6 +199,15 @@ export function SettingsPage() {
             </p>
           </div>
         </div>
+
+        <Button
+          variant="secondary"
+          size="sm"
+          icon={isDark ? Sun : Moon}
+          onClick={toggleTheme}
+        >
+          {isDark ? 'Light Mode' : 'Dark Mode'}
+        </Button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

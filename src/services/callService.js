@@ -9,6 +9,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
+import { getAccessScope } from '../lib/accessScope';
 import { logAudit } from './auditService';
 
 const CALL_LOGS_COLLECTION = 'callLogs';
@@ -18,6 +19,7 @@ export async function logCall({
   customerCustomId = '',
   customerName = '',
   customerPhone = '',
+  channel = 'Phone Call',
   callOutcome,
   callDuration = '',
   feedback = '',
@@ -26,6 +28,10 @@ export async function logCall({
   nextAction = '',
   nextFollowUpDate = null,
   notes = '',
+  employeeId = '',
+  employeeEmail = '',
+  employeeName = '',
+  markAsDoNotContact = false,
   doNotContact = false,
   user,
 }) {
@@ -41,12 +47,16 @@ export async function logCall({
     customerCustomId,
     customerNameSnapshot: customerName,
     customerPhoneSnapshot: customerPhone,
+    channel,
     callAt: serverTimestamp(),
     callOutcome,
     callDuration: callDuration ? String(callDuration).trim() : '',
     feedback: feedback?.trim() || '',
     previousLeadCategory,
     newLeadCategory,
+    employeeId: employeeId || user?.uid || '',
+    employeeEmail: employeeEmail || user?.email || '',
+    employeeName: employeeName || user?.displayName || user?.email?.split('@')[0] || 'Staff',
     nextAction: nextAction?.trim() || '',
     nextFollowUpDate: nextFollowUpDate || null,
     employeeId: user?.uid || 'system',
@@ -126,9 +136,16 @@ export async function getCallLogsByCustomer(customerId) {
 
 export async function getRecentCallLogs(limitCount = 10) {
   try {
-    const snap = await getDocs(query(collection(db, CALL_LOGS_COLLECTION), limit(limitCount)));
-    const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    return list.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+    const scope = getAccessScope();
+    const fetchLimit = !scope.isAdmin && scope.email ? 200 : limitCount;
+    const snap = await getDocs(query(collection(db, CALL_LOGS_COLLECTION), limit(fetchLimit)));
+    let list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    if (!scope.isAdmin && scope.email) {
+      list = list.filter(l => l.employeeEmail?.trim().toLowerCase() === scope.email);
+    }
+    return list
+      .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0))
+      .slice(0, limitCount);
   } catch (e) {
     console.error('Error fetching recent call logs:', e);
     return [];

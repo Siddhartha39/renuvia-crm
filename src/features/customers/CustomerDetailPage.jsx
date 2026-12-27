@@ -38,7 +38,7 @@ export function CustomerDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
 
   const initialCustomer = location.state?.customer || null;
   const [customer, setCustomer] = useState(initialCustomer);
@@ -79,6 +79,16 @@ export function CustomerDetailPage() {
 
       if (!cust) {
         toast.error('Customer not found');
+        navigate('/leads');
+        return;
+      }
+
+      if (
+        !isAdmin &&
+        user?.email &&
+        cust.assignedTo?.trim().toLowerCase() !== user.email.trim().toLowerCase()
+      ) {
+        toast.error('Access restricted: This lead is assigned to another staff member.');
         navigate('/leads');
         return;
       }

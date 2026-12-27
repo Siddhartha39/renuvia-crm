@@ -13,6 +13,7 @@ import {
   serverTimestamp,
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
+import { getAccessScope, isRecordAssignedToCurrentUser } from '../lib/accessScope';
 import { normalizePhoneNumber } from '../utils/validation';
 import { logAudit } from './auditService';
 
@@ -342,6 +343,15 @@ export async function getCustomers({
 
 function filterAndSearchCustomers(list, { category, status, assignedTo, search }) {
   let results = [...list];
+
+  // Strict per-staff isolation: non-admin staff only see leads assigned to their email
+  const scope = getAccessScope();
+  if (!scope.isAdmin && scope.email) {
+    results = results.filter(c =>
+      isRecordAssignedToCurrentUser(c.assignedTo) ||
+      isRecordAssignedToCurrentUser(c.assignedToEmail)
+    );
+  }
 
   if (assignedTo && assignedTo !== 'All') {
     const target = assignedTo.trim().toLowerCase();
