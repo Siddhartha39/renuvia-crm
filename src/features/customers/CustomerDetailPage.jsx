@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { LeadCategoryBadge, LeadStatusBadge, FollowUpStatusBadge } from '../../components/ui/Badge';
@@ -37,14 +37,16 @@ import { toast } from 'sonner';
 export function CustomerDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
 
-  const [customer, setCustomer] = useState(null);
+  const initialCustomer = location.state?.customer || null;
+  const [customer, setCustomer] = useState(initialCustomer);
   const [callLogs, setCallLogs] = useState([]);
   const [followUps, setFollowUps] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
   const [activeTab, setActiveTab] = useState('overview');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialCustomer);
 
   // Modals
   const [isCallModalOpen, setIsCallModalOpen] = useState(false);
@@ -53,36 +55,38 @@ export function CustomerDetailPage() {
   const [activeRescheduleTask, setActiveRescheduleTask] = useState(null);
 
   const fetchCustomerDetails = async () => {
-    setLoading(true);
+    if (!customer) setLoading(true);
     try {
-      const cust = await getCustomerById(id);
+      const followUpsPromise = getDocs(
+        query(collection(db, 'followUps'), where('customerId', '==', id))
+      )
+        .then((fSnap) =>
+          fSnap.docs
+            .map((d) => ({ id: d.id, ...d.data() }))
+            .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0))
+        )
+        .catch((fErr) => {
+          console.warn('Error fetching follow-ups for customer:', fErr);
+          return [];
+        });
+
+      const [cust, logs, audits, fTasks] = await Promise.all([
+        getCustomerById(id),
+        getCallLogsByCustomer(id),
+        getAuditHistoryByTarget(id),
+        followUpsPromise,
+      ]);
+
       if (!cust) {
         toast.error('Customer not found');
         navigate('/leads');
         return;
       }
-      setCustomer(cust);
 
-      // Concurrently fetch calls, follow-ups, and audit history
-      const [logs, audits] = await Promise.all([
-        getCallLogsByCustomer(id),
-        getAuditHistoryByTarget(id),
-      ]);
+      setCustomer(cust);
       setCallLogs(logs);
       setAuditLogs(audits);
-
-      // Customer's follow-up tasks
-      try {
-        const q = query(
-          collection(db, 'followUps'),
-          where('customerId', '==', id)
-        );
-        const fSnap = await getDocs(q);
-        const fTasks = fSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-        setFollowUps(fTasks.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
-      } catch (fErr) {
-        console.warn('Error fetching follow-ups for customer:', fErr);
-      }
+      setFollowUps(fTasks);
     } catch (err) {
       console.error('Error fetching customer profile:', err);
       toast.error('Failed to load customer: ' + err.message);

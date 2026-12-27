@@ -3,6 +3,7 @@ import {
   doc,
   getDocs,
   query,
+  where,
   limit,
   serverTimestamp,
   writeBatch,
@@ -110,9 +111,12 @@ export async function logCall({
 export async function getCallLogsByCustomer(customerId) {
   if (!customerId) return [];
   try {
-    const snap = await getDocs(query(collection(db, CALL_LOGS_COLLECTION), limit(200)));
-    const all = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    const filtered = all.filter(l => l.customerId === customerId);
+    const q = query(
+      collection(db, CALL_LOGS_COLLECTION),
+      where('customerId', '==', customerId)
+    );
+    const snap = await getDocs(q);
+    const filtered = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     return filtered.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
   } catch (e) {
     console.error('Error fetching call logs:', e);

@@ -38,11 +38,11 @@ export async function getAuditHistoryByTarget(targetId, max = 25) {
     const q = query(
       collection(db, 'auditLogs'),
       where('targetId', '==', String(targetId)),
-      orderBy('createdAt', 'desc'),
       limit(max)
     );
     const snap = await getDocs(q);
-    return snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    const list = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    return list.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
   } catch (error) {
     console.error('Error fetching audit history:', error);
     return [];

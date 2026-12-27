@@ -318,15 +318,16 @@ export function AllLeadsPage({ forcedCategory = null, forcedStatus = null }) {
                 </thead>
                 <tbody className="divide-y divide-muted/10">
                   {displayedCustomers.map((cust) => (
-                    <tr key={cust.id} className="hover:bg-muted/10 transition-colors">
+                    <tr
+                      key={cust.id}
+                      onClick={() => navigate(`/leads/${cust.id}`, { state: { customer: cust } })}
+                      className="hover:bg-muted/15 active:bg-muted/20 transition-colors cursor-pointer"
+                    >
                       <td className="py-3.5 px-4 font-mono font-bold text-xs text-muted">
                         {cust.customerId || '—'}
                       </td>
                       <td className="py-3.5 px-4">
-                        <div
-                          onClick={() => navigate(`/leads/${cust.id}`)}
-                          className="font-display font-bold text-base text-foreground hover:text-accent cursor-pointer transition-colors"
-                        >
+                        <div className="font-display font-bold text-base text-foreground hover:text-accent transition-colors">
                           {cust.fullName}
                         </div>
                         {(cust.contactPersonName || cust.designation) && (
@@ -337,7 +338,7 @@ export function AllLeadsPage({ forcedCategory = null, forcedStatus = null }) {
                         )}
                         <div className="text-xs text-muted">{cust.city || 'Kanpur'}</div>
                       </td>
-                      <td className="py-3.5 px-4">
+                      <td className="py-3.5 px-4" onClick={(e) => e.stopPropagation()}>
                         <a
                           href={`tel:${cust.phone}`}
                           className="font-mono text-xs font-bold text-accent hover:underline block"
@@ -372,7 +373,7 @@ export function AllLeadsPage({ forcedCategory = null, forcedStatus = null }) {
                       <td className="py-3.5 px-4 text-xs font-body font-bold text-foreground">
                         {cust.nextFollowUpDate ? formatKolkataDate(cust.nextFollowUpDate) : '—'}
                       </td>
-                      <td className="py-3.5 px-4 text-right">
+                      <td className="py-3.5 px-4 text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-end gap-2">
                           <Button
                             size="sm"
@@ -383,7 +384,7 @@ export function AllLeadsPage({ forcedCategory = null, forcedStatus = null }) {
                             Call
                           </Button>
                           <button
-                            onClick={() => navigate(`/leads/${cust.id}`)}
+                            onClick={() => navigate(`/leads/${cust.id}`, { state: { customer: cust } })}
                             className="w-8 h-8 rounded-xl bg-background shadow-neu-flat-sm hover:shadow-neu-flat active:shadow-neu-pressed-sm flex items-center justify-center text-muted hover:text-foreground transition-all"
                             title="View Profile"
                           >
