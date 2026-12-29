@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { Select } from '../../components/ui/Input';
@@ -30,6 +30,18 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 
+// In-memory cache per list view so navigating back renders immediately at exact scroll position
+const leadsViewDataCache = new Map();
+
+function getSavedViewState(viewKey) {
+  try {
+    const raw = sessionStorage.getItem(viewKey);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
 /**
  * Neumorphic Soft UI Master Customer Database
  */
@@ -39,18 +51,30 @@ export function AllLeadsPage({ forcedCategory = null, forcedStatus = null }) {
   const { user, isAdmin } = useAuth();
   const { onOpenAddCustomer } = useOutletContext() || {};
 
-  const [loading, setLoading] = useState(true);
-  const [customers, setCustomers] = useState([]);
-  const [search, setSearch] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState(forcedCategory || searchParams.get('category') || 'All');
-  const [statusFilter, setStatusFilter] = useState(forcedStatus || searchParams.get('status') || 'All');
-  const [assignedFilter, setAssignedFilter] = useState('All');
-  const [sortField, setSortField] = useState('createdAt');
-  const [sortAsc, setSortAsc] = useState(false);
+  const viewKey = `renuvia_leads_view_${forcedCategory || 'all'}_${forcedStatus || 'all'}`;
+  const savedState = getSavedViewState(viewKey);
+  const cachedList = leadsViewDataCache.get(viewKey);
+
+  const [loading, setLoading] = useState(!cachedList);
+  const [customers, setCustomers] = useState(cachedList || []);
+  const [search, setSearch] = useState(savedState?.search || '');
+  const [categoryFilter, setCategoryFilter] = useState(
+    forcedCategory || searchParams.get('category') || savedState?.categoryFilter || 'All'
+  );
+  const [statusFilter, setStatusFilter] = useState(
+    forcedStatus || searchParams.get('status') || savedState?.statusFilter || 'All'
+  );
+  const [assignedFilter, setAssignedFilter] = useState(savedState?.assignedFilter || 'All');
+  const [sortField, setSortField] = useState(savedState?.sortField || 'createdAt');
+  const [sortAsc, setSortAsc] = useState(savedState?.sortAsc ?? false);
 
   // Pagination & view controls
-  const [pageSize, setPageSize] = useState('All'); // '25', '50', '100', 'All'
-  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(savedState?.pageSize || 'All'); // '25', '50', '100', 'All'
+  const [currentPage, setCurrentPage] = useState(savedState?.currentPage || 1);
+  const [highlightedId, setHighlightedId] = useState(savedState?.lastClickedId || null);
+
+  const hasMountedRef = useRef(false);
+  const scrollRestoredRef = useRef(false);
 
   // Modals
   const [callingCustomer, setCallingCustomer] = useState(null);
@@ -58,8 +82,49 @@ export function AllLeadsPage({ forcedCategory = null, forcedStatus = null }) {
   const [transferringCustomer, setTransferringCustomer] = useState(null);
   const [deletingCustomer, setDeletingCustomer] = useState(null);
 
-  const fetchLeads = async () => {
-    setLoading(true);
+  // Save filter/pagination state
+  useEffect(() => {
+    try {
+      const existing = getSavedViewState(viewKey) || {};
+      sessionStorage.setItem(
+        viewKey,
+        JSON.stringify({
+          ...existing,
+          search,
+          categoryFilter,
+          statusFilter,
+          assignedFilter,
+          pageSize,
+          currentPage,
+          sortField,
+          sortAsc,
+        })
+      );
+    } catch (e) {
+      // Ignore storage errors
+    }
+  }, [viewKey, search, categoryFilter, statusFilter, assignedFilter, pageSize, currentPage, sortField, sortAsc]);
+
+  // Restore scroll position once data is available
+  useEffect(() => {
+    if (!loading && !scrollRestoredRef.current && savedState?.scrollY > 0) {
+      scrollRestoredRef.current = true;
+      const targetY = savedState.scrollY;
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: targetY, behavior: 'instant' });
+      });
+    }
+  }, [loading]);
+
+  // Clear row highlight after 3.5 seconds
+  useEffect(() => {
+    if (!highlightedId) return;
+    const t = setTimeout(() => setHighlightedId(null), 3500);
+    return () => clearTimeout(t);
+  }, [highlightedId]);
+
+  const fetchLeads = async (silent = false) => {
+    if (!silent && !cachedList) setLoading(true);
     try {
       // Fetch all leads without artificial truncation limit
       const list = await getCustomers({
@@ -68,6 +133,7 @@ export function AllLeadsPage({ forcedCategory = null, forcedStatus = null }) {
         assignedTo: assignedFilter === 'Me' ? user?.email : null,
         search,
       });
+      leadsViewDataCache.set(viewKey, list);
       setCustomers(list);
     } catch (err) {
       toast.error('Failed to load leads: ' + err.message);
@@ -78,14 +144,43 @@ export function AllLeadsPage({ forcedCategory = null, forcedStatus = null }) {
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      fetchLeads();
-    }, 200);
+      fetchLeads(Boolean(cachedList));
+    }, cachedList ? 50 : 200);
     return () => clearTimeout(timer);
-  }, [categoryFilter, statusFilter, assignedFilter, search, forcedCategory]);
+  }, [categoryFilter, statusFilter, assignedFilter, search, forcedCategory, forcedStatus]);
 
   useEffect(() => {
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      return;
+    }
     setCurrentPage(1);
   }, [categoryFilter, statusFilter, assignedFilter, search, pageSize]);
+
+  const openLeadProfile = (cust) => {
+    try {
+      const existing = getSavedViewState(viewKey) || {};
+      sessionStorage.setItem(
+        viewKey,
+        JSON.stringify({
+          ...existing,
+          scrollY: window.scrollY,
+          lastClickedId: cust.id,
+          search,
+          categoryFilter,
+          statusFilter,
+          assignedFilter,
+          pageSize,
+          currentPage,
+          sortField,
+          sortAsc,
+        })
+      );
+    } catch (e) {
+      // Ignore storage errors
+    }
+    navigate(`/leads/${cust.id}`, { state: { customer: cust } });
+  };
 
   const toggleSort = (field) => {
     if (sortField === field) {
@@ -322,8 +417,10 @@ export function AllLeadsPage({ forcedCategory = null, forcedStatus = null }) {
                   {displayedCustomers.map((cust) => (
                     <tr
                       key={cust.id}
-                      onClick={() => navigate(`/leads/${cust.id}`, { state: { customer: cust } })}
-                      className="hover:bg-muted/15 active:bg-muted/20 transition-colors cursor-pointer"
+                      onClick={() => openLeadProfile(cust)}
+                      className={`hover:bg-muted/15 active:bg-muted/20 transition-colors cursor-pointer ${
+                        highlightedId === cust.id ? 'bg-accent/10 ring-1 ring-inset ring-accent/40' : ''
+                      }`}
                     >
                       <td className="py-3.5 px-4 font-mono font-bold text-xs text-muted">
                         {cust.customerId || '—'}
@@ -386,7 +483,7 @@ export function AllLeadsPage({ forcedCategory = null, forcedStatus = null }) {
                             Call
                           </Button>
                           <button
-                            onClick={() => navigate(`/leads/${cust.id}`, { state: { customer: cust } })}
+                            onClick={() => openLeadProfile(cust)}
                             className="w-8 h-8 rounded-xl bg-background shadow-neu-flat-sm hover:shadow-neu-flat active:shadow-neu-pressed-sm flex items-center justify-center text-muted hover:text-foreground transition-all"
                             title="View Profile"
                           >

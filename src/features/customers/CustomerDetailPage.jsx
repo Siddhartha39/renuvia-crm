@@ -125,10 +125,10 @@ export function CustomerDetailPage() {
     <div className="space-y-6 pb-10">
       {/* Back Button */}
       <button
-        onClick={() => navigate('/leads')}
+        onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/leads'))}
         className="inline-flex items-center gap-2 text-sm font-display font-bold text-muted hover:text-accent transition-colors"
       >
-        <ArrowLeft className="w-4 h-4" /> Back to Leads Database
+        <ArrowLeft className="w-4 h-4" /> Back to Leads
       </button>
 
       {/* Customer Profile Banner */}

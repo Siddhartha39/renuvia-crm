@@ -148,13 +148,13 @@ export function Header({
           </div>
         </div>
 
-        {/* Center: Global Search Bar */}
+        {/* Center: Global Search Bar (Desktop) */}
         <div ref={searchRef} className="relative flex-1 max-w-md hidden md:block">
           <div className="relative">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none" />
             <input
               type="text"
-              placeholder="Search by client, phone, RR-ID, e-waste requirement..."
+              placeholder="Search client, company, mobile, RR-ID..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               onFocus={() => searchResults.length > 0 && setShowSearchDropdown(true)}
@@ -174,12 +174,12 @@ export function Header({
           {showSearchDropdown && (
             <div className="absolute left-0 right-0 top-full mt-2 bg-background shadow-neu-flat rounded-[24px] p-3 z-50 max-h-80 overflow-y-auto animate-in fade-in duration-200">
               <div className="text-xs font-display font-bold uppercase tracking-wider text-muted px-2 py-1 mb-1 border-b border-muted/20">
-                Matching Customers ({searchResults.length})
+                Matching Clients ({searchResults.length})
               </div>
 
               {searchResults.length === 0 ? (
                 <div className="p-4 text-center text-sm font-body text-muted">
-                  {isSearching ? 'Searching database...' : 'No customers match your search.'}
+                  {isSearching ? 'Searching database...' : 'No clients match your search.'}
                 </div>
               ) : (
                 <div className="space-y-1.5">
@@ -187,27 +187,27 @@ export function Header({
                     <div
                       key={cust.id}
                       onClick={() => {
-                        navigate(`/leads/${cust.id}`);
+                        navigate(`/leads/${cust.id}`, { state: { customer: cust } });
                         setShowSearchDropdown(false);
                         setSearchQuery('');
                       }}
                       className="p-2.5 rounded-xl hover:shadow-neu-pressed-sm cursor-pointer transition-all flex items-center justify-between"
                     >
-                      <div>
-                        <div className="font-display font-bold text-sm text-foreground flex items-center gap-2">
-                          <span>{cust.fullName}</span>
-                          <span className="text-[11px] font-mono font-medium text-muted bg-background shadow-neu-pressed-sm px-1.5 py-0.5 rounded-md">
+                      <div className="min-w-0 pr-2">
+                        <div className="font-display font-bold text-sm text-foreground flex items-center gap-2 truncate">
+                          <span className="truncate">{cust.fullName}</span>
+                          <span className="text-[11px] font-mono font-medium text-muted bg-background shadow-neu-pressed-sm px-1.5 py-0.5 rounded-md shrink-0">
                             {cust.customerId}
                           </span>
                         </div>
-                        <div className="text-xs font-body text-muted flex items-center gap-2 mt-0.5">
+                        <div className="text-xs font-body text-muted flex items-center gap-2 mt-0.5 truncate">
                           {cust.contactPersonName && (
                             <span className="font-semibold text-foreground/80">
                               {cust.contactPersonName}{cust.designation ? ` (${cust.designation})` : ''} •
                             </span>
                           )}
                           <span>📞 {cust.phone}</span>
-                          {cust.requirement && <span>• {cust.requirement}</span>}
+                          {cust.requirement && <span className="truncate">• {cust.requirement}</span>}
                         </div>
                       </div>
                       <LeadCategoryBadge category={cust.leadCategory} size="sm" />
@@ -337,6 +337,75 @@ export function Header({
             <UserPlus className="w-5 h-5" />
           </button>
         </div>
+      </div>
+
+      {/* Mobile Global Search Bar (< md) */}
+      <div className="md:hidden mt-2.5 relative max-w-7xl mx-auto">
+        <div className="relative">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none" />
+          <input
+            type="text"
+            placeholder="Search client, company, mobile, RR-ID..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onFocus={() => searchResults.length > 0 && setShowSearchDropdown(true)}
+            className="w-full bg-background text-foreground shadow-neu-pressed rounded-full pl-10 pr-9 py-2 text-sm font-body border-0 outline-none transition-all placeholder:text-muted/60 focus:shadow-neu-pressed-deep focus:ring-2 focus:ring-accent"
+          />
+          {searchQuery && (
+            <button
+              onClick={() => setSearchQuery('')}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-foreground"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+
+        {showSearchDropdown && (
+          <div className="absolute left-0 right-0 top-full mt-2 bg-background shadow-neu-flat rounded-[24px] p-3 z-50 max-h-80 overflow-y-auto">
+            <div className="text-xs font-display font-bold uppercase tracking-wider text-muted px-2 py-1 mb-1 border-b border-muted/20">
+              Matching Clients ({searchResults.length})
+            </div>
+
+            {searchResults.length === 0 ? (
+              <div className="p-4 text-center text-sm font-body text-muted">
+                {isSearching ? 'Searching database...' : 'No clients match your search.'}
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                {searchResults.map((cust) => (
+                  <div
+                    key={cust.id}
+                    onClick={() => {
+                      navigate(`/leads/${cust.id}`, { state: { customer: cust } });
+                      setShowSearchDropdown(false);
+                      setSearchQuery('');
+                    }}
+                    className="p-2.5 rounded-xl hover:shadow-neu-pressed-sm cursor-pointer transition-all flex items-center justify-between"
+                  >
+                    <div className="min-w-0 pr-2">
+                      <div className="font-display font-bold text-sm text-foreground flex items-center gap-2 truncate">
+                        <span className="truncate">{cust.fullName}</span>
+                        <span className="text-[11px] font-mono font-medium text-muted bg-background shadow-neu-pressed-sm px-1.5 py-0.5 rounded-md shrink-0">
+                          {cust.customerId}
+                        </span>
+                      </div>
+                      <div className="text-xs font-body text-muted flex items-center gap-2 mt-0.5 truncate">
+                        {cust.contactPersonName && (
+                          <span className="font-semibold text-foreground/80">
+                            {cust.contactPersonName} •
+                          </span>
+                        )}
+                        <span>📞 {cust.phone}</span>
+                      </div>
+                    </div>
+                    <LeadCategoryBadge category={cust.leadCategory} size="sm" />
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </header>
   );

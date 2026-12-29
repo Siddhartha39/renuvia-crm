@@ -382,9 +382,31 @@ function filterAndSearchCustomers(list, { category, status, assignedTo, search }
       const desigMatch = cust.designation?.toLowerCase().includes(term);
       const idMatch = cust.customerId?.toLowerCase().includes(term);
       const reqMatch = cust.requirement?.toLowerCase().includes(term);
-      const phoneMatch = cust.phone?.includes(term) || (normTerm && cust.normalizedPhone?.includes(normTerm));
+      const interestMatch = cust.interest?.toLowerCase().includes(term);
+      const cityMatch = cust.city?.toLowerCase().includes(term);
+      const addressMatch = cust.address?.toLowerCase().includes(term);
+      const sourceMatch = cust.source?.toLowerCase().includes(term);
+      const feedbackMatch = cust.latestFeedback?.toLowerCase().includes(term);
+      const phoneMatch =
+        cust.phone?.toLowerCase().includes(term) ||
+        cust.alternatePhone?.toLowerCase().includes(term) ||
+        cust.whatsAppNumber?.toLowerCase().includes(term) ||
+        (normTerm && (cust.normalizedPhone?.includes(normTerm) || cust.normalizedAltPhone?.includes(normTerm)));
       const emailMatch = cust.email?.toLowerCase().includes(term);
-      return nameMatch || contactMatch || desigMatch || idMatch || reqMatch || phoneMatch || emailMatch;
+      return (
+        nameMatch ||
+        contactMatch ||
+        desigMatch ||
+        idMatch ||
+        reqMatch ||
+        interestMatch ||
+        cityMatch ||
+        addressMatch ||
+        sourceMatch ||
+        feedbackMatch ||
+        phoneMatch ||
+        emailMatch
+      );
     });
   }
 
