@@ -1,11 +1,7 @@
+import { readRecords } from '../lib/records';
 import {
-  collection,
   doc,
-  getDocs,
-  setDoc,
   updateDoc,
-  query,
-  limit,
   serverTimestamp,
   arrayUnion,
 } from 'firebase/firestore';
@@ -31,7 +27,11 @@ export async function getOverdueFollowUps() {
 export async function getUpcomingFollowUps(daysAhead = 7) {
   const todayStr = getKolkataTodayString();
   const all = await getAllFollowUps();
-  return all.filter(f => f.status === 'Pending' && f.dueDate && f.dueDate > todayStr);
+  const end = new Date(todayStr + 'T00:00:00Z');
+  if (Number.isFinite(daysAhead)) end.setUTCDate(end.getUTCDate() + daysAhead);
+  const lastDay = Number.isFinite(daysAhead) ? end.toISOString().slice(0, 10) : null;
+  return all.filter(f => f.status === 'Pending' && f.dueDate > todayStr &&
+    (!lastDay || f.dueDate <= lastDay));
 }
 
 export async function getCompletedFollowUps() {
@@ -41,7 +41,7 @@ export async function getCompletedFollowUps() {
 
 async function getAllFollowUps() {
   try {
-    const snap = await getDocs(query(collection(db, FOLLOW_UPS_COLLECTION), limit(500)));
+    const snap = await readRecords(FOLLOW_UPS_COLLECTION);
     const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     const scope = getAccessScope();
     if (!scope.isAdmin && scope.email) {

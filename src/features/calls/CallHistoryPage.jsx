@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import { useLiveRecords } from '../../lib/records';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { Select } from '../../components/ui/Input';
@@ -6,8 +7,7 @@ import { LeadCategoryBadge } from '../../components/ui/Badge';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { formatKolkataDateTime } from '../../utils/dates';
-import { collection, query, orderBy, limit, getDocs } from 'firebase/firestore';
-import { db } from '../../lib/firebase';
+import { getRecentCallLogs } from '../../services/callService';
 import { useAuth } from '../../context/AuthContext';
 import {
   PhoneCall,
@@ -29,31 +29,13 @@ export function CallHistoryPage() {
   const fetchCallLogs = async () => {
     setLoading(true);
     try {
-      const q = query(
-        collection(db, 'callLogs'),
-        orderBy('createdAt', 'desc'),
-        limit(200)
-      );
-      const snap = await getDocs(q);
-      setCallLogs(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-    } catch (e) {
-      console.error('Error fetching call logs:', e);
-      try {
-        const snap = await getDocs(query(collection(db, 'callLogs'), limit(200)));
-        const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        list.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
-        setCallLogs(list);
-      } catch (fb) {
-        console.error('Fallback failed:', fb);
-      }
+      setCallLogs(await getRecentCallLogs(200));
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => {
-    fetchCallLogs();
-  }, []);
+  useLiveRecords(['callLogs'], fetchCallLogs);
 
   const filteredLogs = callLogs.filter((log) => {
     const matchOutcome = outcomeFilter === 'All' || log.callOutcome === outcomeFilter;

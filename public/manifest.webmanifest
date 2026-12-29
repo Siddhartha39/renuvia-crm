@@ -6,7 +6,6 @@
   "display": "standalone",
   "background_color": "#E0E5EC",
   "theme_color": "#059669",
-  "orientation": "portrait-primary",
   "icons": [
     {
       "src": "/icon-192.png",
@@ -20,5 +19,11 @@
       "type": "image/png",
       "purpose": "any maskable"
     }
+  ],
+  "id": "/",
+  "scope": "/",
+  "categories": [
+    "business",
+    "productivity"
   ]
 }

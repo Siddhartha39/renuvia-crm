@@ -59,7 +59,7 @@ export function CallModal({
       setNextFollowUpDate(getQuickScheduleDate('tomorrow'));
       setErrors({});
     }
-  }, [customer, isOpen]);
+  }, [customer?.id, isOpen]);
 
   const handleOutcomeChange = (outcome) => {
     setCallOutcome(outcome);
@@ -97,7 +97,7 @@ export function CallModal({
     if (!customer) return;
 
     const validationErrors = {};
-    if (callOutcome === 'Interested' && !feedback.trim()) {
+    if (callOutcome.startsWith('Interested') && !feedback.trim()) {
       validationErrors.feedback = 'Please record customer feedback';
     }
     if (scheduleFollowUp && !nextFollowUpDate && !doNotContact) {
@@ -125,10 +125,8 @@ export function CallModal({
         nextAction: nextAction.trim(),
         nextFollowUpDate: (!doNotContact && scheduleFollowUp) ? nextFollowUpDate : null,
         notes: notes.trim(),
-        employeeId: user?.uid || 'user-101',
-        employeeEmail: user?.email || 'admin@renuvia.in',
-        employeeName: user?.displayName || user?.email?.split('@')[0] || 'Operations Officer',
-        markAsDoNotContact: doNotContact,
+        user,
+        doNotContact,
       });
 
       toast.success(`Call with ${customer.fullName} logged permanently.`);
@@ -270,7 +268,7 @@ export function CallModal({
         {/* Customer Feedback */}
         <Textarea
           label="Customer Feedback & Conversation Summary"
-          required={callOutcome === 'Interested'}
+          required={callOutcome.startsWith('Interested')}
           rows={3}
           placeholder="What did the customer say? Specify product interest, questions, or price discussions..."
           value={feedback}

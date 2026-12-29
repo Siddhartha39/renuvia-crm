@@ -1,6 +1,6 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import { getAuth, createUserWithEmailAndPassword, updateProfile, signOut } from 'firebase/auth';
-import { collection, doc, getDocs, setDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, query, where, getDocs, setDoc, serverTimestamp } from 'firebase/firestore';
 import { db, firebaseConfig } from '../lib/firebase';
 import { logAudit } from './auditService';
 
@@ -10,7 +10,7 @@ const USERS_COLLECTION = 'users';
  * Fetches all active staff members from Firestore.
  */
 export async function getActiveStaffList() {
-  const snap = await getDocs(collection(db, USERS_COLLECTION));
+  const snap = await getDocs(query(collection(db, USERS_COLLECTION), where('status', '==', 'active')));
   return snap.docs
     .map((d) => ({ id: d.id, ...d.data() }))
     .filter((u) => u.status === 'active')

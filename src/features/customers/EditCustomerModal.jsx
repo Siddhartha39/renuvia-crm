@@ -45,7 +45,7 @@ export function EditCustomerModal({
       });
       setErrors({});
     }
-  }, [customer, isOpen]);
+  }, [customer?.id, isOpen]);
 
   const handleChange = (field, value) => {
     setForm(prev => ({ ...prev, [field]: value }));

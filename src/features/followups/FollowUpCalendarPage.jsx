@@ -1,3 +1,4 @@
+import { useLiveRecords, readRecords } from '../../lib/records';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
@@ -6,8 +7,6 @@ import { CallModal } from '../calls/CallModal';
 import { RescheduleModal } from './RescheduleModal';
 import { getCalendarGrid, getKolkataTodayString, formatKolkataDate } from '../../utils/dates';
 import { getFollowUpCountsForMonth } from '../../services/followUpService';
-import { collection, query, where, getDocs } from 'firebase/firestore';
-import { db } from '../../lib/firebase';
 import {
   Calendar,
   ChevronLeft,
@@ -56,12 +55,9 @@ export function FollowUpCalendarPage() {
     setLoadingTasks(true);
     setSelectedDate(dateStr);
     try {
-      const q = query(
-        collection(db, 'followUps'),
-        where('dueDate', '==', dateStr)
-      );
-      const snap = await getDocs(q);
-      setSelectedDateTasks(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+      const snap = await readRecords('followUps');
+      setSelectedDateTasks(snap.docs.filter(d => d.data().dueDate === dateStr)
+        .map(d => ({ ...d.data(), id: d.id })));
     } catch (e) {
       console.error('Error fetching date tasks:', e);
       setSelectedDateTasks([]);
@@ -70,6 +66,10 @@ export function FollowUpCalendarPage() {
     }
   };
 
+  useLiveRecords(['followUps'], () => {
+    loadMonthData();
+    if (selectedDate) loadDateTasks(selectedDate);
+  });
   useEffect(() => {
     loadMonthData();
   }, [currentYear, currentMonth]);

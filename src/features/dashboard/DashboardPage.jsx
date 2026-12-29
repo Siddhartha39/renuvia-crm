@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import { useLiveRecords } from '../../lib/records';
+import React, { useState } from 'react';
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
@@ -75,13 +76,7 @@ export function DashboardPage() {
     }
   };
 
-  useEffect(() => {
-    loadData();
-
-    const handleCustAdded = () => loadData();
-    window.addEventListener('crm-customer-added', handleCustAdded);
-    return () => window.removeEventListener('crm-customer-added', handleCustAdded);
-  }, []);
+  useLiveRecords(['customers', 'followUps', 'callLogs'], loadData);
 
   const handleCompleteTask = async (taskId, customerName) => {
     try {

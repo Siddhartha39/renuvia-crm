@@ -1,3 +1,4 @@
+import { InstallApp } from '../../components/layout/InstallApp';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
@@ -250,6 +251,7 @@ export function LoginPage() {
               : 'Sign In to Workspace'}
           </Button>
         </form>
+        <div className="mt-5 flex justify-center"><div><InstallApp /></div></div>
 
         {/* Toggle Mode Footer */}
         <div className="mt-6 pt-4 border-t border-muted/15 flex flex-col items-center gap-2 text-center">
@@ -281,7 +283,7 @@ export function LoginPage() {
 
           <div className="flex items-center gap-1.5 text-[11px] font-body text-muted mt-2">
             <Shield className="w-3.5 h-3.5 text-accent" />
-            <span>256-Bit SSL Encrypted • Corporate ITAD & E-Waste Portal</span>
+            <span>Renuvia Recycling · Team access only</span>
           </div>
         </div>
       </div>

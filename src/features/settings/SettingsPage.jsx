@@ -7,7 +7,7 @@ import { Input, Select } from '../../components/ui/Input';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { createStaffMemberAccount } from '../../services/staffService';
-import { collection, getDocs, doc, updateDoc, writeBatch, serverTimestamp } from 'firebase/firestore';
+import { collection, onSnapshot, getDocs, doc, updateDoc, writeBatch, serverTimestamp } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { toast } from 'sonner';
 import {
@@ -121,7 +121,10 @@ export function SettingsPage() {
   };
 
   useEffect(() => {
-    fetchUsers();
+    if (!isAdmin) return;
+    return onSnapshot(collection(db, 'users'), snap => {
+      setUsersList(snap.docs.map(d => ({ ...d.data(), id: d.id })));
+    }, () => toast.error('Could not sync the staff directory.'));
   }, [isAdmin]);
 
   const handleUpdateStatus = async (targetUid, newStatus) => {

@@ -1,14 +1,14 @@
+import { readRecords, scopedQuery } from '../lib/records';
 import {
   collection,
   doc,
   getDoc,
   getDocs,
-  setDoc,
+  writeBatch,
   updateDoc,
   deleteDoc,
   query,
   where,
-  orderBy,
   limit,
   serverTimestamp,
 } from 'firebase/firestore';
@@ -35,20 +35,6 @@ if (typeof window !== 'undefined') {
 }
 
 /**
- * Generate clean unique customer ID (e.g. RR-10001)
- */
-async function getNextCustomerId() {
-  try {
-    const snap = await getDocs(collection(db, CUSTOMERS_COLLECTION));
-    const nextNum = 10001 + snap.size;
-    return `RR-${nextNum}`;
-  } catch (e) {
-    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
-    return `RR-${Date.now().toString().slice(-4)}${randomSuffix}`;
-  }
-}
-
-/**
  * Check if a phone number already exists in customers
  */
 export async function checkDuplicatePhone(phone, excludeDocId = null) {
@@ -57,7 +43,7 @@ export async function checkDuplicatePhone(phone, excludeDocId = null) {
 
   try {
     const q = query(
-      collection(db, CUSTOMERS_COLLECTION),
+      scopedQuery(CUSTOMERS_COLLECTION),
       where('normalizedPhone', '==', norm),
       limit(2)
     );
@@ -81,13 +67,8 @@ export async function createCustomer(data, user) {
   const normAltPhone = data.alternatePhone ? normalizePhoneNumber(data.alternatePhone) : '';
   const normWhatsApp = data.whatsAppNumber ? normalizePhoneNumber(data.whatsAppNumber) : (normPhone || '');
 
-  // Generate unique customer ID
-  let customerId = data.customerId;
-  if (!customerId) {
-    customerId = await getNextCustomerId();
-  }
-
   const customerDocRef = doc(collection(db, CUSTOMERS_COLLECTION));
+  const customerId = data.customerId || `RR-${customerDocRef.id}`;
 
   const customerRecord = {
     customerId,
@@ -108,7 +89,7 @@ export async function createCustomer(data, user) {
     budget: data.budget ? Number(data.budget) : null,
     leadCategory: data.leadCategory || '',
     leadStatus: data.leadStatus || 'New',
-    assignedTo: data.assignedTo || user?.email || 'Unassigned',
+    assignedTo: (data.assignedTo || user.email).trim().toLowerCase(),
     assignedToName: data.assignedToName || user?.displayName || 'Unassigned',
     lastCallAt: null,
     lastCallOutcome: null,
@@ -121,33 +102,30 @@ export async function createCustomer(data, user) {
     updatedAt: serverTimestamp(),
   };
 
-  // Direct Firestore Write
-  await setDoc(customerDocRef, customerRecord);
+  const batch = writeBatch(db);
+  batch.set(customerDocRef, customerRecord);
 
   // If initial follow-up date was scheduled, create follow-up task document in Firestore
   if (data.nextFollowUpDate && customerRecord.leadStatus !== 'Do Not Contact') {
-    try {
-      const followUpRef = doc(collection(db, 'followUps'));
-      await setDoc(followUpRef, {
-        customerId: customerDocRef.id,
-        customerCustomId: customerId,
-        customerNameSnapshot: customerRecord.fullName,
-        customerPhoneSnapshot: customerRecord.phone,
-        leadCategory: customerRecord.leadCategory,
-        requirement: customerRecord.requirement,
-        purpose: 'Initial Follow-up after registration',
-        dueDate: data.nextFollowUpDate,
-        status: 'Pending',
-        assignedTo: customerRecord.assignedTo,
-        createdBy: user?.email || 'System',
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-        rescheduleHistory: [],
-      });
-    } catch (e) {
-      console.warn('Initial follow-up doc creation error:', e);
-    }
+    const followUpRef = doc(collection(db, 'followUps'));
+    batch.set(followUpRef, {
+      customerId: customerDocRef.id,
+      customerCustomId: customerId,
+      customerNameSnapshot: customerRecord.fullName,
+      customerPhoneSnapshot: customerRecord.phone,
+      leadCategory: customerRecord.leadCategory,
+      requirement: customerRecord.requirement,
+      purpose: 'Initial Follow-up after registration',
+      dueDate: data.nextFollowUpDate,
+      status: 'Pending',
+      assignedTo: customerRecord.assignedTo,
+      createdBy: user?.email || 'System',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      rescheduleHistory: [],
+    });
   }
+  await batch.commit();
 
   // Audit
   await logAudit({
@@ -165,6 +143,19 @@ export async function createCustomer(data, user) {
 /**
  * Update an existing customer record
  */
+async function saveAssignment(customerRef, changes) {
+  if (!changes.assignedTo) return updateDoc(customerRef, changes);
+  changes.assignedTo = changes.assignedTo.trim().toLowerCase();
+  const tasks = await getDocs(scopedQuery('followUps',
+    where('customerId', '==', customerRef.id), where('status', '==', 'Pending')));
+  const batch = writeBatch(db);
+  batch.update(customerRef, changes);
+  tasks.forEach(task => batch.update(task.ref, {
+    assignedTo: changes.assignedTo, updatedAt: serverTimestamp(),
+  }));
+  await batch.commit();
+}
+
 export async function updateCustomer(docId, updates, user) {
   const cleanUpdates = { ...updates };
   if (cleanUpdates.phone) {
@@ -184,27 +175,7 @@ export async function updateCustomer(docId, updates, user) {
   cleanUpdates.updatedBy = user?.email || 'System';
 
   const customerRef = doc(db, CUSTOMERS_COLLECTION, docId);
-  await updateDoc(customerRef, cleanUpdates);
-
-  // If assignedTo was changed, sync all pending follow-up tasks for this customer
-  if (cleanUpdates.assignedTo) {
-    try {
-      const fQuery = query(
-        collection(db, 'followUps'),
-        where('customerId', '==', docId),
-        where('status', '==', 'Pending')
-      );
-      const fSnap = await getDocs(fQuery);
-      fSnap.docs.forEach(async (fDoc) => {
-        await updateDoc(fDoc.ref, {
-          assignedTo: cleanUpdates.assignedTo,
-          updatedAt: serverTimestamp(),
-        });
-      });
-    } catch (fErr) {
-      console.warn('Could not sync follow-up task assignment:', fErr);
-    }
-  }
+  await saveAssignment(customerRef, cleanUpdates);
 
   await logAudit({
     action: 'UPDATE_CUSTOMER',
@@ -245,27 +216,7 @@ export async function transferLead(docId, { targetEmail, targetName, note = '' }
     updatePayload.internalNotes = `${prefix}[Lead Transfer ${previousAssignee} → ${targetEmail}]: ${note.trim()}`;
   }
 
-  await updateDoc(customerRef, updatePayload);
-
-  // Sync all pending follow-up tasks for this customer to the new staff member
-  try {
-    const fQuery = query(
-      collection(db, 'followUps'),
-      where('customerId', '==', docId),
-      where('status', '==', 'Pending')
-    );
-    const fSnap = await getDocs(fQuery);
-    await Promise.all(
-      fSnap.docs.map((fDoc) =>
-        updateDoc(fDoc.ref, {
-          assignedTo: targetEmail.trim(),
-          updatedAt: serverTimestamp(),
-        })
-      )
-    );
-  } catch (fErr) {
-    console.warn('Could not sync follow-up task assignment during transfer:', fErr);
-  }
+  await saveAssignment(customerRef, updatePayload);
 
   await logAudit({
     action: 'TRANSFER_LEAD',
@@ -328,8 +279,7 @@ export async function getCustomers({
   limitCount = null,
 } = {}) {
   try {
-    const q = collection(db, CUSTOMERS_COLLECTION);
-    const snap = await getDocs(q);
+    const snap = await readRecords(CUSTOMERS_COLLECTION);
     const list = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
 
     const filtered = filterAndSearchCustomers(list, { category, status, assignedTo, search });

@@ -1,10 +1,55 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Renuvia Recycling CRM Security Rules
-    // Allows full access for CRM operations (customers, followUps, callLogs, auditLogs, users, counters)
-    match /{document=**} {
-      allow read, write: if true;
+    function profile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    function email() {
+      return request.auth.token.email.lower();
+    }
+    function active() {
+      return request.auth != null && profile().status == 'active'
+        && profile().role in ['admin', 'employee']
+        && profile().email.lower() == email();
+    }
+    function admin() {
+      return active() && profile().role == 'admin';
+    }
+    function assigned() {
+      return active() && (admin() || resource.data.assignedTo == email());
+    }
+    match /users/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid || admin();
+      allow list: if admin() || (active() && resource.data.status == 'active');
+      allow create: if (request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['uid','email','displayName','role','status','createdAt','lastLoginAt'])
+        && request.resource.data.uid == uid && request.resource.data.email == email()
+        && request.resource.data.status == 'pending_approval'
+        && request.resource.data.role == 'employee')
+        || (request.auth != null && request.auth.uid != uid && admin());
+      allow update: if admin() && request.auth.uid != uid;
+    }
+    match /customers/{id} {
+      allow read, update: if assigned();
+      allow create: if active();
+      allow delete: if admin();
+    }
+    match /followUps/{id} {
+      allow read, update: if assigned();
+      allow create: if active();
+      allow delete: if admin();
+    }
+    match /callLogs/{id} {
+      allow read: if active() && (admin() || resource.data.employeeEmail == email());
+      allow create: if active() && request.resource.data.employeeId == request.auth.uid
+        && request.resource.data.employeeEmail == email();
+    }
+    match /auditLogs/{id} {
+      allow read: if active() && (admin() || resource.data.actorUid == request.auth.uid);
+      allow create: if request.auth != null && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.actorEmail == request.auth.token.email
+        && request.resource.data.createdAt == request.time
+        && (request.resource.data.action in ['USER_REGISTERED','USER_LOGIN','USER_LOGOUT'] || active());
     }
   }
 }

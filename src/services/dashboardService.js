@@ -7,13 +7,13 @@ export async function getDashboardMetrics() {
   const todayStr = getKolkataTodayString();
 
   try {
-    const [customers, todayFollowUpsList, overdueFollowUpsList, completedFollowUpsList, recentCalls] =
+    const [customers, todayFollowUpsList, overdueFollowUpsList, completedFollowUpsList, calls] =
       await Promise.all([
         getCustomers(),
         getTodayFollowUps(),
         getOverdueFollowUps(),
         getCompletedFollowUps(),
-        getRecentCallLogs(10),
+        getRecentCallLogs(Infinity),
       ]);
 
     let totalLeads = customers.length;
@@ -40,9 +40,10 @@ export async function getDashboardMetrics() {
       : 0;
 
     let callsToday = 0;
-    recentCalls.forEach(call => {
+    const recentCalls = calls.slice(0, 10);
+    calls.forEach(call => {
       if (call.callAt && typeof call.callAt.toDate === 'function') {
-        const d = call.callAt.toDate().toISOString().split('T')[0];
+        const d = getKolkataTodayString(call.callAt.toDate());
         if (d === todayStr) callsToday++;
       }
     });

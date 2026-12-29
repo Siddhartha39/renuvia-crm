@@ -1,5 +1,6 @@
-import { collection, addDoc, serverTimestamp, query, where, orderBy, limit, getDocs } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { collection, addDoc, serverTimestamp, query, where, limit, getDocs } from 'firebase/firestore';
+import { getAccessScope } from '../lib/accessScope';
+import { auth, db } from '../lib/firebase';
 
 /**
  * Records an audit log entry for changes across the CRM.
@@ -37,6 +38,7 @@ export async function getAuditHistoryByTarget(targetId, max = 25) {
   try {
     const q = query(
       collection(db, 'auditLogs'),
+      ...(getAccessScope().isAdmin ? [] : [where('actorUid', '==', auth.currentUser.uid)]),
       where('targetId', '==', String(targetId)),
       limit(max)
     );

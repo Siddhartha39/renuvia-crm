@@ -32,7 +32,7 @@ The application features a modern, tactile Neumorphic (Soft UI) digital workspac
 ## 🚀 Key Features
 
 ### 1. Master Client & E-Waste Database (`/leads`)
-- Central client registry with unique atomic sequential IDs (e.g. `RR-10001`).
+- Central client registry with unique Firestore-based reference IDs.
 - Real-time search across corporate client name, contact phone, RR ID, and disposal requirements.
 - Multi-dimensional filters for Lead Category (Hot, Warm, Cold), Status (New, Contacted, Follow-up, Converted, Lost, Do Not Contact), and sorting.
 - Phone number normalization (Indian 10-digit standard) with duplicate client detection.
@@ -108,7 +108,7 @@ The application features a modern, tactile Neumorphic (Soft UI) digital workspac
 In `.env`:
 
 ```env
-VITE_FIREBASE_API_KEY="AIzaSyAgKIE1gqLjsgbvLcoOEBMHudFNWKkxQcA"
+VITE_FIREBASE_API_KEY="your-firebase-web-api-key"
 VITE_FIREBASE_AUTH_DOMAIN="renuvia-crm.firebaseapp.com"
 VITE_FIREBASE_PROJECT_ID="renuvia-crm"
 VITE_FIREBASE_STORAGE_BUCKET="renuvia-crm.firebasestorage.app"
@@ -144,3 +144,17 @@ VITE_DEFAULT_TIMEZONE="Asia/Kolkata"
    ```bash
    npm run preview
    ```
+
+## Installable web app and release checklist
+
+The login screen and sidebar offer **Install App**. Serve the production build at the root of an HTTPS origin. Android and supported desktop browsers can show an installation prompt. On iPhone or iPad, open Safari and use Share → Add to Home Screen.
+
+The standalone app uses the same release and Firestore project as the website. It requires a connection. The service worker provides an offline retry page and stores no CRM records. Open sessions check for new releases on resume, reconnect and every 15 minutes. Save edits before accepting a reload.
+
+Before release, verify the following in a staging project.
+
+1. Set the Firebase build variables from .env.example on the hosting provider. Run `npm test` and `npm run build`.
+2. Review existing Firebase accounts and profiles for unauthorized changes, especially admin grants. Confirm a trusted administrator has a users/{uid} profile matching their Firebase Auth email with role admin and status active. Provision the first admin using the trusted Firebase console. Self-registration only creates pending employees.
+3. Normalize legacy customers.assignedTo, followUps.assignedTo and callLogs.employeeEmail to lowercase staff emails. Move legacy assignedToEmail values into assignedTo when needed. Staff queries require exact matches. New customer reference numbers use RR- followed by the Firestore document ID. Existing IDs are preserved.
+4. Test firestore.rules with the emulator before publishing. Verify anonymous, pending and suspended accounts cannot access CRM records, employees see only their assigned leads, tasks and own calls, transfers move pending tasks, and admins can approve staff. Employees can view the active staff directory for transfers. Review any previously public database for unexpected data changes.
+5. Release the rules and web build together. Hosting alone does not publish Firestore rules. Test the installed app and website in two sessions with sample leads, follow-ups, calls, suspension and sign-out. Check Firestore read volume on large datasets since live views subscribe to complete authorized collections.

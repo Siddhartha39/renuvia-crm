@@ -1,9 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import { readRecords, useLiveRecords } from '../../lib/records';
+import React, { useState } from 'react';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
-import { collection, getDocs, query, limit } from 'firebase/firestore';
-import { db } from '../../lib/firebase';
 import {
   BarChart,
   Bar,
@@ -37,15 +36,15 @@ export function ReportsPage() {
     setLoading(true);
     try {
       // 1. Fetch customers
-      const custSnap = await getDocs(collection(db, 'customers'));
+      const custSnap = await readRecords('customers');
       const customers = custSnap.docs.map(d => d.data());
 
       // 2. Fetch calls
-      const callSnap = await getDocs(query(collection(db, 'callLogs'), limit(500)));
+      const callSnap = await readRecords('callLogs');
       const calls = callSnap.docs.map(d => d.data());
 
       // 3. Fetch followUps
-      const followSnap = await getDocs(collection(db, 'followUps'));
+      const followSnap = await readRecords('followUps');
       const followUps = followSnap.docs.map(d => d.data());
 
       // Calculate source distribution
@@ -116,9 +115,7 @@ export function ReportsPage() {
     }
   };
 
-  useEffect(() => {
-    loadReports();
-  }, []);
+  useLiveRecords(['customers', 'followUps', 'callLogs'], loadReports);
 
   const tooltipStyle = {
     backgroundColor: '#E0E5EC',

@@ -1,3 +1,4 @@
+import { scopedQuery } from '../../lib/records';
 import React, { useState, useEffect } from 'react';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
@@ -14,8 +15,7 @@ import {
   SUPPORTED_EXTENSIONS,
 } from '../../utils/excelParser';
 import { formatKolkataDateTime } from '../../utils/dates';
-import { collection, getDocs, query, limit } from 'firebase/firestore';
-import { db } from '../../lib/firebase';
+import { getDocs, query, limit } from 'firebase/firestore';
 import Papa from 'papaparse';
 import * as XLSX from 'xlsx';
 import {
@@ -378,7 +378,7 @@ export function ImportExportPage() {
   const handleExportCallLogs = async () => {
     setExporting(true);
     try {
-      const snap = await getDocs(query(collection(db, 'callLogs'), limit(2000)));
+      const snap = await getDocs(query(scopedQuery('callLogs'), limit(2000)));
       const logs = snap.docs.map((d) => d.data());
 
       if (logs.length === 0) {

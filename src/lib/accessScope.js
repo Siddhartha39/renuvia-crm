@@ -19,7 +19,8 @@ export function getAccessScope() {
 }
 
 export function isRecordAssignedToCurrentUser(assignedEmail) {
-  if (currentScope.isAdmin || !currentScope.email) return true;
+  if (!currentScope.email) return false;
+  if (currentScope.isAdmin) return true;
   if (!assignedEmail) return false;
   return assignedEmail.trim().toLowerCase() === currentScope.email;
 }

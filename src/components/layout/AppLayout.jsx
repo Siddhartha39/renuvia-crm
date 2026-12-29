@@ -89,7 +89,9 @@ export function AppLayout() {
         />
 
         <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">
-          <Outlet context={{ onOpenAddCustomer: () => setIsAddCustomerOpen(true) }} />
+          <React.Suspense fallback={<p role="status">Loading workspace…</p>}>
+            <Outlet context={{ onOpenAddCustomer: () => setIsAddCustomerOpen(true) }} />
+          </React.Suspense>
         </main>
       </div>
 
@@ -97,9 +99,6 @@ export function AppLayout() {
       <AddCustomerModal
         isOpen={isAddCustomerOpen}
         onClose={() => setIsAddCustomerOpen(false)}
-        onCustomerAdded={() => {
-          window.dispatchEvent(new CustomEvent('crm-customer-added'));
-        }}
       />
     </div>
   );

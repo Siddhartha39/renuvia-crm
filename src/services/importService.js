@@ -1,3 +1,4 @@
+import { scopedQuery } from '../lib/records';
 import {
   collection,
   doc,
@@ -20,7 +21,7 @@ const BATCH_CHUNK_SIZE = 150; // Safely below 500 writes per batch (customer doc
 export async function getExistingCustomerPhoneMap() {
   const phoneMap = new Map();
   try {
-    const snap = await getDocs(collection(db, CUSTOMERS_COLLECTION));
+    const snap = await getDocs(scopedQuery(CUSTOMERS_COLLECTION));
     snap.docs.forEach((d) => {
       const data = d.data();
       const norm = data.normalizedPhone || normalizePhoneNumber(data.phone);
@@ -33,7 +34,7 @@ export async function getExistingCustomerPhoneMap() {
       }
     });
   } catch (error) {
-    console.warn('Could not prefetch existing customers for duplicate checks:', error);
+    throw new Error('Unable to check existing customers. Import stopped.', { cause: error });
   }
   return phoneMap;
 }
@@ -74,9 +75,6 @@ export async function executeBulkImport({
   // Pre-fetch fresh database phone map to prevent race conditions
   onProgress({ current: 0, total: recordsToImport.length, percentage: 5, statusText: 'Verifying database index...' });
   const existingMap = await getExistingCustomerPhoneMap();
-
-  // Determine starting sequential Customer ID
-  let baseSequenceNumber = 10001 + existingMap.size;
 
   // Split into chunks for Firestore Write Batches
   const chunks = [];
@@ -132,7 +130,7 @@ export async function executeBulkImport({
           if (record.leadStatus) updatePayload.leadStatus = record.leadStatus;
           if (record.latestFeedback) updatePayload.latestFeedback = record.latestFeedback;
           if (record.source) updatePayload.source = record.source;
-          if (record.assignedTo) updatePayload.assignedTo = record.assignedTo;
+          if (record.assignedTo) updatePayload.assignedTo = record.assignedTo.trim().toLowerCase();
 
           // If new follow-up date provided
           if (record.nextFollowUpDate) {
@@ -169,7 +167,7 @@ export async function executeBulkImport({
 
       // Scenario B: New Customer Record
       const newDocRef = doc(collection(db, CUSTOMERS_COLLECTION));
-      const newCustomerId = `RR-${baseSequenceNumber++}`;
+      const newCustomerId = `RR-${newDocRef.id}`;
 
       const customerRecord = {
         customerId: newCustomerId,
@@ -190,7 +188,7 @@ export async function executeBulkImport({
         budget: record.budget || null,
         leadCategory: record.leadCategory || '',
         leadStatus: record.leadStatus || 'New',
-        assignedTo: record.assignedTo || user?.email || 'Unassigned',
+        assignedTo: (record.assignedTo || user.email).trim().toLowerCase(),
         assignedToName: record.assignedTo || user?.displayName || 'Unassigned',
         lastCallAt: record.lastCallDate || null,
         lastCallOutcome: record.lastCallDate ? 'Imported Call Record' : null,

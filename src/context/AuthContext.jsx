@@ -7,37 +7,12 @@ import {
   updateProfile,
   sendPasswordResetEmail,
 } from 'firebase/auth';
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, onSnapshot, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 import { setAccessScope } from '../lib/accessScope';
 import { logAudit } from '../services/auditService';
 
 const AuthContext = createContext(null);
-
-/**
- * Strict Master Admin Whitelist.
- * Only exact matching emails get immediate active administrator access.
- * All other registrations are quarantined in 'pending_approval' until an admin manually approves them.
- */
-export const MASTER_ADMIN_EMAILS = [
-  'info@renuviarecycling.com',
-  '6387siddhartha@gmail.com',
-];
-
-export function isMasterAdminEmail(email) {
-  if (!email) return false;
-  return MASTER_ADMIN_EMAILS.includes(email.toLowerCase().trim());
-}
-
-// Clean out legacy demo storage
-if (typeof window !== 'undefined') {
-  try {
-    localStorage.removeItem('renuvia_demo_auth');
-    localStorage.removeItem('galaxy_demo_auth');
-  } catch (e) {
-    // Ignore error
-  }
-}
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -45,86 +20,51 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState(null);
 
+  const [retry, setRetry] = useState(0);
+
   useEffect(() => {
-    const safetyTimer = setTimeout(() => {
-      setLoading(false);
-    }, 1500);
+    let stopProfile;
+    const stopAuth = onAuthStateChanged(auth, account => {
+      stopProfile?.();
+      setAccessScope();
+      setUser(account);
+      setUserProfile(null);
+      setLoading(Boolean(account));
+      if (!account) return;
 
-    let unsubscribe = () => {};
-
-    try {
-      unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-        clearTimeout(safetyTimer);
-        try {
-          if (firebaseUser) {
-            setUser(firebaseUser);
-
-            const isMaster = isMasterAdminEmail(firebaseUser.email);
-
-            // Fetch profile document from Firestore
-            try {
-              const userDocRef = doc(db, 'users', firebaseUser.uid);
-              const snap = await getDoc(userDocRef);
-
-              if (snap.exists()) {
-                const existingData = snap.data();
-                // Ensure master admins are always active admin
-                if (isMaster && (existingData.status !== 'active' || existingData.role !== 'admin')) {
-                  const upgraded = { ...existingData, role: 'admin', status: 'active' };
-                  setUserProfile(upgraded);
-                  try {
-                    await setDoc(userDocRef, { role: 'admin', status: 'active', updatedAt: serverTimestamp() }, { merge: true });
-                  } catch (uErr) {
-                    console.warn('Could not update admin doc in Firestore:', uErr);
-                  }
-                } else {
-                  setUserProfile(existingData);
-                }
-              } else {
-                // New user: ONLY master admins get active admin status. All others get pending approval.
-                const profileData = {
-                  uid: firebaseUser.uid,
-                  email: firebaseUser.email,
-                  displayName: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'Executive',
-                  role: isMaster ? 'admin' : 'employee',
-                  status: isMaster ? 'active' : 'pending_approval',
-                  createdAt: serverTimestamp(),
-                  lastLoginAt: serverTimestamp(),
-                };
-
-                await setDoc(userDocRef, profileData, { merge: true });
-                setUserProfile(profileData);
-              }
-            } catch (dbErr) {
-              console.warn('Could not read/write user profile doc:', dbErr);
-              setUserProfile({
-                uid: firebaseUser.uid,
-                email: firebaseUser.email,
-                displayName: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'Executive',
-                role: isMaster ? 'admin' : 'employee',
-                status: isMaster ? 'active' : 'pending_approval',
-              });
-            }
-          } else {
-            setUser(null);
-            setUserProfile(null);
-          }
-        } catch (err) {
-          console.error('Error in auth state change:', err);
-        } finally {
-          setLoading(false);
+      const ref = doc(db, 'users', account.uid);
+      const fail = () => {
+        setAccessScope();
+        setUserProfile(null);
+        setLoading(false);
+      };
+      // Only a server-confirmed profile can open the workspace.
+      const timeout = setTimeout(fail, 12000);
+      const unsubscribe = onSnapshot(ref, { includeMetadataChanges: true }, snap => {
+        if (snap.metadata.fromCache || snap.metadata.hasPendingWrites) return;
+        clearTimeout(timeout);
+        const profile = snap.data();
+        if (!profile || profile.email?.toLowerCase() !== account.email?.toLowerCase()) {
+          fail();
+          return;
         }
-      });
-    } catch (e) {
-      console.warn('onAuthStateChanged setup error:', e);
-      setLoading(false);
-    }
-
+        setAccessScope({
+          email: profile.status === 'active' ? account.email : null,
+          isAdmin: profile.status === 'active' && profile.role === 'admin',
+        });
+        setUserProfile(profile);
+        setLoading(false);
+      }, fail);
+      stopProfile = () => {
+        clearTimeout(timeout);
+        unsubscribe();
+      };
+    });
     return () => {
-      clearTimeout(safetyTimer);
-      unsubscribe();
+      stopAuth();
+      stopProfile?.();
     };
-  }, []);
+  }, [retry]);
 
   // Login
   const login = async (email, password) => {
@@ -154,34 +94,27 @@ export function AuthProvider({ children }) {
         await updateProfile(cred.user, { displayName });
       }
 
-      const isMaster = isMasterAdminEmail(email);
-      const finalRole = isMaster ? 'admin' : 'employee';
-      const finalStatus = isMaster ? 'active' : 'pending_approval';
-
-      const profileData = {
-        uid: cred.user.uid,
-        email: cred.user.email,
-        displayName: displayName || email.split('@')[0],
-        role: finalRole,
-        status: finalStatus,
-        createdAt: serverTimestamp(),
-        lastLoginAt: serverTimestamp(),
-      };
-
-      try {
-        await setDoc(doc(db, 'users', cred.user.uid), profileData, { merge: true });
-      } catch (e) {
-        console.warn('Could not save user profile doc in Firestore:', e);
-      }
-
-      setUserProfile(profileData);
+      const ref = doc(db, 'users', cred.user.uid);
+      await runTransaction(db, async transaction => {
+        if (!(await transaction.get(ref)).exists()) {
+          transaction.set(ref, {
+            uid: cred.user.uid,
+            email: cred.user.email.toLowerCase(),
+            displayName: displayName || email.split('@')[0],
+            role: 'employee',
+            status: 'pending_approval',
+            createdAt: serverTimestamp(),
+            lastLoginAt: serverTimestamp(),
+          });
+        }
+      });
 
       await logAudit({
         action: 'USER_REGISTERED',
         targetType: 'auth',
         targetId: cred.user.uid,
         targetName: email,
-        details: { role: finalRole, status: finalStatus },
+        details: { role: 'employee', status: 'pending_approval' },
         user: cred.user,
       });
 
@@ -203,61 +136,20 @@ export function AuthProvider({ children }) {
     }
   };
 
-  // Refresh profile from Firestore
-  const refreshProfile = async () => {
-    if (!user) return null;
-    try {
-      const userDocRef = doc(db, 'users', user.uid);
-      const snap = await getDoc(userDocRef);
-      if (snap.exists()) {
-        const data = snap.data();
-        if (isMasterAdminEmail(user.email) && (data.status !== 'active' || data.role !== 'admin')) {
-          await setDoc(userDocRef, { role: 'admin', status: 'active', updatedAt: serverTimestamp() }, { merge: true });
-          const updated = { ...data, role: 'admin', status: 'active' };
-          setUserProfile(updated);
-          return updated;
-        }
-        setUserProfile(data);
-        return data;
-      }
-    } catch (e) {
-      console.warn('Error refreshing profile:', e);
-    }
-    return userProfile;
-  };
+  const refreshProfile = () => setRetry(value => value + 1);
 
-  // Logout
   const logout = async () => {
-    try {
-      await logAudit({
-        action: 'USER_LOGOUT',
-        targetType: 'auth',
-        targetId: user?.uid,
-        targetName: user?.email,
-        user,
-      });
-      await signOut(auth);
-    } catch (err) {
-      console.warn('Sign out complete:', err);
-    } finally {
-      setUser(null);
-      setUserProfile(null);
-      setLoading(false);
-    }
+    void logAudit({
+      action: 'USER_LOGOUT', targetType: 'auth', targetId: user?.uid,
+      targetName: user?.email, user,
+    });
+    await signOut(auth);
   };
 
-  const isAdmin =
-    userProfile?.role === 'admin' ||
-    isMasterAdminEmail(user?.email);
-  const isEmployee = userProfile?.role === 'employee' || isAdmin;
-  const isApproved = userProfile?.status === 'active' || isMasterAdminEmail(user?.email);
-
-  useEffect(() => {
-    setAccessScope({
-      email: user?.email || null,
-      isAdmin,
-    });
-  }, [user?.email, isAdmin]);
+  const isApproved = userProfile?.status === 'active' &&
+    ['employee', 'admin'].includes(userProfile.role);
+  const isAdmin = isApproved && userProfile.role === 'admin';
+  const isEmployee = isApproved;
 
   return (
     <AuthContext.Provider

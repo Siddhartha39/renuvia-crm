@@ -1,3 +1,4 @@
+import { useLiveRecords } from '../../lib/records';
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
@@ -30,9 +31,6 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 
-// In-memory cache per list view so navigating back renders immediately at exact scroll position
-const leadsViewDataCache = new Map();
-
 function getSavedViewState(viewKey) {
   try {
     const raw = sessionStorage.getItem(viewKey);
@@ -51,12 +49,12 @@ export function AllLeadsPage({ forcedCategory = null, forcedStatus = null }) {
   const { user, isAdmin } = useAuth();
   const { onOpenAddCustomer } = useOutletContext() || {};
 
-  const viewKey = `renuvia_leads_view_${forcedCategory || 'all'}_${forcedStatus || 'all'}`;
+  const viewKey = `renuvia_leads_view_${user.uid}_${isAdmin}_${forcedCategory || 'all'}_${forcedStatus || 'all'}`;
   const savedState = getSavedViewState(viewKey);
-  const cachedList = leadsViewDataCache.get(viewKey);
 
-  const [loading, setLoading] = useState(!cachedList);
-  const [customers, setCustomers] = useState(cachedList || []);
+
+  const [loading, setLoading] = useState(true);
+  const [customers, setCustomers] = useState([]);
   const [search, setSearch] = useState(savedState?.search || '');
   const [categoryFilter, setCategoryFilter] = useState(
     forcedCategory || searchParams.get('category') || savedState?.categoryFilter || 'All'
@@ -69,7 +67,7 @@ export function AllLeadsPage({ forcedCategory = null, forcedStatus = null }) {
   const [sortAsc, setSortAsc] = useState(savedState?.sortAsc ?? false);
 
   // Pagination & view controls
-  const [pageSize, setPageSize] = useState(savedState?.pageSize || 'All'); // '25', '50', '100', 'All'
+  const [pageSize, setPageSize] = useState(savedState?.pageSize || '50'); // '25', '50', '100', 'All'
   const [currentPage, setCurrentPage] = useState(savedState?.currentPage || 1);
   const [highlightedId, setHighlightedId] = useState(savedState?.lastClickedId || null);
 
@@ -124,7 +122,7 @@ export function AllLeadsPage({ forcedCategory = null, forcedStatus = null }) {
   }, [highlightedId]);
 
   const fetchLeads = async (silent = false) => {
-    if (!silent && !cachedList) setLoading(true);
+    if (!silent) setLoading(true);
     try {
       // Fetch all leads without artificial truncation limit
       const list = await getCustomers({
@@ -133,7 +131,7 @@ export function AllLeadsPage({ forcedCategory = null, forcedStatus = null }) {
         assignedTo: assignedFilter === 'Me' ? user?.email : null,
         search,
       });
-      leadsViewDataCache.set(viewKey, list);
+
       setCustomers(list);
     } catch (err) {
       toast.error('Failed to load leads: ' + err.message);
@@ -142,10 +140,12 @@ export function AllLeadsPage({ forcedCategory = null, forcedStatus = null }) {
     }
   };
 
+  useLiveRecords(['customers'], () => fetchLeads(true));
+
   useEffect(() => {
     const timer = setTimeout(() => {
-      fetchLeads(Boolean(cachedList));
-    }, cachedList ? 50 : 200);
+      fetchLeads(true);
+    }, 200);
     return () => clearTimeout(timer);
   }, [categoryFilter, statusFilter, assignedFilter, search, forcedCategory, forcedStatus]);
 
@@ -179,7 +179,7 @@ export function AllLeadsPage({ forcedCategory = null, forcedStatus = null }) {
     } catch (e) {
       // Ignore storage errors
     }
-    navigate(`/leads/${cust.id}`, { state: { customer: cust } });
+    navigate(`/leads/${cust.id}`);
   };
 
   const toggleSort = (field) => {
@@ -205,7 +205,7 @@ export function AllLeadsPage({ forcedCategory = null, forcedStatus = null }) {
     if (bVal && typeof bVal.seconds === 'number') bVal = bVal.seconds;
 
     if (typeof aVal === 'string') {
-      return sortAsc ? aVal.localeCompare(bVal) : bVal.localeCompare(aVal);
+      return sortAsc ? aVal.localeCompare(String(bVal)) : String(bVal).localeCompare(aVal);
     }
     return sortAsc ? aVal - bVal : bVal - aVal;
   });

@@ -1,3 +1,4 @@
+import { useLiveRecords } from '../../lib/records';
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
@@ -86,6 +87,7 @@ export function FollowUpsPage({ viewType = 'today' }) {
     }
   };
 
+  useLiveRecords(['followUps'], fetchTasks);
   useEffect(() => {
     fetchTasks();
   }, [viewType, upcomingDays]);
@@ -186,7 +188,7 @@ export function FollowUpsPage({ viewType = 'today' }) {
               { label: 'Next 7 Days', days: 7 },
               { label: 'Next 15 Days', days: 15 },
               { label: 'Next 30 Days', days: 30 },
-              { label: 'All Future', days: 365 },
+              { label: 'All Future', days: Infinity },
             ].map((opt) => (
               <button
                 key={opt.days}

@@ -1,16 +1,14 @@
 import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
-import { useAuth, isMasterAdminEmail } from '../context/AuthContext';
+import { useAuth } from '../context/AuthContext';
 import { AppLayout } from '../components/layout/AppLayout';
-import { DashboardPage } from '../features/dashboard/DashboardPage';
+
 import { AllLeadsPage } from '../features/customers/AllLeadsPage';
 import { HotLeadsPage, WarmLeadsPage, ColdLeadsPage, NewLeadsPage } from '../features/customers/CategoryLeadsPage';
 import { CustomerDetailPage } from '../features/customers/CustomerDetailPage';
 import { FollowUpsPage } from '../features/followups/FollowUpsPage';
 import { FollowUpCalendarPage } from '../features/followups/FollowUpCalendarPage';
 import { CallHistoryPage } from '../features/calls/CallHistoryPage';
-import { ImportExportPage } from '../features/imports/ImportExportPage';
-import { ReportsPage } from '../features/reports/ReportsPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
 import { LoginPage } from '../features/auth/LoginPage';
 import { LoadingSkeleton } from '../components/ui/LoadingSkeleton';
@@ -18,12 +16,21 @@ import { LoadingSkeleton } from '../components/ui/LoadingSkeleton';
 import { ShieldAlert, RefreshCw, LogOut, Lock } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 
+const ReportsPage = React.lazy(() => import('../features/reports/ReportsPage')
+  .then(module => ({ default: module.ReportsPage })));
+
+const ImportExportPage = React.lazy(() => import('../features/imports/ImportExportPage')
+  .then(module => ({ default: module.ImportExportPage })));
+
+const DashboardPage = React.lazy(() => import('../features/dashboard/DashboardPage')
+  .then(module => ({ default: module.DashboardPage })));
+
 function ProtectedRoute({ children }) {
-  const { user, userProfile, loading, refreshProfile, logout } = useAuth();
+  const { user, userProfile, loading, isApproved, refreshProfile, logout } = useAuth();
   const [checking, setChecking] = React.useState(false);
 
-  // If loading and no user yet, display brief skeleton
-  if (loading && !user) {
+  // Wait for both Firebase Auth and server-side profile approval.
+  if (loading) {
     return (
       <div className="min-h-screen bg-[#E0E5EC] flex items-center justify-center p-6">
         <div className="w-full max-w-md bg-[#E0E5EC] rounded-[32px] shadow-neu-flat p-8 border-0">
@@ -41,10 +48,10 @@ function ProtectedRoute({ children }) {
     return <Navigate to="/login" replace />;
   }
 
-  const isMaster = isMasterAdminEmail(user?.email);
+
 
   // Security Check 1: Account Pending Approval (strictly for unapproved accounts)
-  if (userProfile && userProfile.status === 'pending_approval' && !isMaster) {
+  if (userProfile && userProfile.status === 'pending_approval') {
     const handleCheckApproval = async () => {
       setChecking(true);
       await refreshProfile();
@@ -139,7 +146,17 @@ function ProtectedRoute({ children }) {
     );
   }
 
-  return children;
+  if (!isApproved) {
+    return (
+      <main className="min-h-screen grid place-content-center p-6 gap-4 text-center">
+        <h1 className="text-xl font-bold">Unable to verify workspace access</h1>
+        <p>Check your connection or ask an administrator to verify your account.</p>
+        <Button onClick={refreshProfile}>Try again</Button>
+        <Button onClick={logout}>Sign out</Button>
+      </main>
+    );
+  }
+  return <React.Fragment key={user.uid + userProfile.role}>{children}</React.Fragment>;
 }
 
 export function AppRouter() {

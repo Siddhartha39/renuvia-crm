@@ -1,3 +1,4 @@
+import { useLiveRecords } from '../../lib/records';
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../ui/Button';
@@ -61,25 +62,13 @@ export function Header({
     return () => clearInterval(interval);
   }, []);
 
-  // Fetch pending follow-up notifications
-  useEffect(() => {
-    async function fetchNotifs() {
-      try {
-        const [todayTasks, overdueTasks] = await Promise.all([
-          getTodayFollowUps(),
-          getOverdueFollowUps(),
-        ]);
-        const list = [
-          ...overdueTasks.map(t => ({ ...t, type: 'overdue' })),
-          ...todayTasks.map(t => ({ ...t, type: 'today' })),
-        ];
-        setNotifications(list);
-      } catch (e) {
-        // Silent
-      }
-    }
-    fetchNotifs();
-  }, []);
+  useLiveRecords(['followUps'], async () => {
+    const [today, overdue] = await Promise.all([getTodayFollowUps(), getOverdueFollowUps()]);
+    setNotifications([
+      ...overdue.map(t => ({ ...t, type: 'overdue' })),
+      ...today.map(t => ({ ...t, type: 'today' })),
+    ]);
+  });
 
   // Handle global search input
   useEffect(() => {
@@ -191,7 +180,7 @@ export function Header({
                     <div
                       key={cust.id}
                       onClick={() => {
-                        navigate(`/leads/${cust.id}`, { state: { customer: cust } });
+                        navigate(`/leads/${cust.id}`);
                         setShowSearchDropdown(false);
                         setSearchQuery('');
                       }}
@@ -381,7 +370,7 @@ export function Header({
                   <div
                     key={cust.id}
                     onClick={() => {
-                      navigate(`/leads/${cust.id}`, { state: { customer: cust } });
+                      navigate(`/leads/${cust.id}`);
                       setShowSearchDropdown(false);
                       setSearchQuery('');
                     }}

@@ -1,3 +1,5 @@
+import { useLiveRecords } from '../../lib/records';
+import { InstallApp } from './InstallApp';
 import React, { useState, useEffect } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
@@ -33,18 +35,13 @@ export function Sidebar({ isOpen, setIsOpen, isMobile, setIsMobileOpen }) {
   const [todayCount, setTodayCount] = useState(0);
   const [overdueCount, setOverdueCount] = useState(0);
 
+  const loadCounters = async () => {
+    const [today, overdue] = await Promise.all([getTodayFollowUps(), getOverdueFollowUps()]);
+    setTodayCount(today.length);
+    setOverdueCount(overdue.length);
+  };
+  useLiveRecords(['followUps'], loadCounters);
   useEffect(() => {
-    async function loadCounters() {
-      try {
-        const todayTasks = await getTodayFollowUps();
-        const overdueTasks = await getOverdueFollowUps();
-        setTodayCount(todayTasks.length);
-        setOverdueCount(overdueTasks.length);
-      } catch (e) {
-        // Silent fail
-      }
-    }
-    loadCounters();
     const interval = setInterval(loadCounters, 60000);
     return () => clearInterval(interval);
   }, []);
@@ -95,7 +92,7 @@ export function Sidebar({ isOpen, setIsOpen, isMobile, setIsMobileOpen }) {
       }`}
     >
       {/* Brand Header */}
-      <div className="p-4 flex items-center justify-between border-b border-muted/15">
+      <div className={`p-4 flex items-center border-b border-muted/15 ${isOpen ? "justify-between" : "flex-col gap-3"}`}>
         <NavLink
           to="/"
           onClick={closeDrawerOnMobile}
@@ -139,6 +136,8 @@ export function Sidebar({ isOpen, setIsOpen, isMobile, setIsMobileOpen }) {
           return (
             <NavLink
               key={item.path}
+              end={item.path === '/leads'}
+              aria-label={item.name}
               to={item.path}
               onClick={closeDrawerOnMobile}
               className={({ isActive }) =>
@@ -165,6 +164,8 @@ export function Sidebar({ isOpen, setIsOpen, isMobile, setIsMobileOpen }) {
           );
         })}
       </nav>
+
+      <div className="p-3"><InstallApp expanded={isOpen} /></div>
 
       {/* User Profile & Logout Footer */}
       <div className="p-3 border-t border-muted/15 bg-background">

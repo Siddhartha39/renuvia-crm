@@ -6,8 +6,7 @@ export const TIMEZONE = 'Asia/Kolkata';
 /**
  * Returns today's calendar date string in YYYY-MM-DD formatted for Asia/Kolkata.
  */
-export function getKolkataTodayString() {
-  const now = new Date();
+export function getKolkataTodayString(now = new Date()) {
   // Format in Asia/Kolkata timezone
   const formatter = new Intl.DateTimeFormat('en-CA', {
     timeZone: TIMEZONE,

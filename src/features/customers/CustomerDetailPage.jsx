@@ -1,5 +1,6 @@
+import { useLiveRecords, readRecords } from '../../lib/records';
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate, useLocation } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { LeadCategoryBadge, LeadStatusBadge, FollowUpStatusBadge } from '../../components/ui/Badge';
@@ -13,7 +14,7 @@ import { getCustomerById } from '../../services/customerService';
 import { getCallLogsByCustomer } from '../../services/callService';
 import { getAuditHistoryByTarget } from '../../services/auditService';
 import { formatKolkataDate, formatKolkataDateTime, formatINR } from '../../utils/dates';
-import { collection, query, where, getDocs } from 'firebase/firestore';
+import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -37,16 +38,15 @@ import { toast } from 'sonner';
 export function CustomerDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const location = useLocation();
+
   const { user, isAdmin } = useAuth();
 
-  const initialCustomer = location.state?.customer || null;
-  const [customer, setCustomer] = useState(initialCustomer);
+  const [customer, setCustomer] = useState(null);
   const [callLogs, setCallLogs] = useState([]);
   const [followUps, setFollowUps] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
   const [activeTab, setActiveTab] = useState('overview');
-  const [loading, setLoading] = useState(!initialCustomer);
+  const [loading, setLoading] = useState(true);
 
   // Modals
   const [isCallModalOpen, setIsCallModalOpen] = useState(false);
@@ -54,29 +54,25 @@ export function CustomerDetailPage() {
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
   const [activeRescheduleTask, setActiveRescheduleTask] = useState(null);
 
+  useLiveRecords(['followUps'], async () => {
+    const snapshot = await readRecords('followUps');
+    setFollowUps(snapshot.docs.map(d => ({ ...d.data(), id: d.id })));
+  });
+  const customerTasks = followUps.filter(task => task.customerId === id)
+    .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+
+  const requestId = React.useRef(0);
   const fetchCustomerDetails = async () => {
+    const request = ++requestId.current;
     if (!customer) setLoading(true);
     try {
-      const followUpsPromise = getDocs(
-        query(collection(db, 'followUps'), where('customerId', '==', id))
-      )
-        .then((fSnap) =>
-          fSnap.docs
-            .map((d) => ({ id: d.id, ...d.data() }))
-            .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0))
-        )
-        .catch((fErr) => {
-          console.warn('Error fetching follow-ups for customer:', fErr);
-          return [];
-        });
-
-      const [cust, logs, audits, fTasks] = await Promise.all([
+      const [cust, logs, audits] = await Promise.all([
         getCustomerById(id),
         getCallLogsByCustomer(id),
         getAuditHistoryByTarget(id),
-        followUpsPromise,
       ]);
 
+      if (request !== requestId.current) return;
       if (!cust) {
         toast.error('Customer not found');
         navigate('/leads');
@@ -96,17 +92,30 @@ export function CustomerDetailPage() {
       setCustomer(cust);
       setCallLogs(logs);
       setAuditLogs(audits);
-      setFollowUps(fTasks);
+
     } catch (err) {
       console.error('Error fetching customer profile:', err);
       toast.error('Failed to load customer: ' + err.message);
     } finally {
-      setLoading(false);
+      if (request === requestId.current) setLoading(false);
     }
   };
 
   useEffect(() => {
-    if (id) fetchCustomerDetails();
+    if (!id) return;
+    setCustomer(null);
+    setLoading(true);
+    const stop = onSnapshot(doc(db, 'customers', id), { includeMetadataChanges: true }, snapshot => {
+      if (!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites) fetchCustomerDetails();
+    }, () => {
+      setCustomer(null);
+      toast.error('This lead is no longer available.');
+      navigate('/leads', { replace: true });
+    });
+    return () => {
+      requestId.current++;
+      stop();
+    };
   }, [id]);
 
   if (loading && !customer) {
@@ -245,7 +254,7 @@ export function CustomerDetailPage() {
         {[
           { id: 'overview', label: 'Overview', icon: User },
           { id: 'calls', label: `Call History (${callLogs.length})`, icon: PhoneCall },
-          { id: 'followups', label: `Follow-up Tasks (${followUps.length})`, icon: CalendarClock },
+          { id: 'followups', label: `Follow-up Tasks (${customerTasks.length})`, icon: CalendarClock },
           { id: 'notes', label: 'Notes & Preferences', icon: FileText },
           { id: 'audit', label: `Audit Log (${auditLogs.length})`, icon: History },
         ].map((tab) => {
@@ -463,7 +472,7 @@ export function CustomerDetailPage() {
             </h3>
           </div>
 
-          {followUps.length === 0 ? (
+          {customerTasks.length === 0 ? (
             <EmptyState
               title="No follow-up tasks"
               description="No follow-up tasks currently recorded for this customer."
@@ -473,7 +482,7 @@ export function CustomerDetailPage() {
             />
           ) : (
             <div className="space-y-4">
-              {followUps.map((task) => (
+              {customerTasks.map((task) => (
                 <div
                   key={task.id}
                   className="p-5 bg-background shadow-neu-flat-sm rounded-2xl flex flex-wrap items-center justify-between gap-4"
