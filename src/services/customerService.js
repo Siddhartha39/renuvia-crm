@@ -329,12 +329,11 @@ export async function getCustomers({
 } = {}) {
   try {
     const q = collection(db, CUSTOMERS_COLLECTION);
-    const snap = limitCount
-      ? await getDocs(query(q, limit(limitCount)))
-      : await getDocs(q);
+    const snap = await getDocs(q);
     const list = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
 
-    return filterAndSearchCustomers(list, { category, status, assignedTo, search });
+    const filtered = filterAndSearchCustomers(list, { category, status, assignedTo, search });
+    return limitCount ? filtered.slice(0, limitCount) : filtered;
   } catch (error) {
     console.error('Error fetching customers from Firestore:', error);
     return [];

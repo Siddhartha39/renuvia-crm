@@ -38,6 +38,7 @@ export function Header({
   const [showNotifications, setShowNotifications] = useState(false);
 
   const searchRef = useRef(null);
+  const mobileSearchRef = useRef(null);
   const notifRef = useRef(null);
 
   // Live Kolkata Clock
@@ -82,16 +83,17 @@ export function Header({
 
   // Handle global search input
   useEffect(() => {
-    if (!searchQuery.trim() || searchQuery.trim().length < 2) {
+    if (!searchQuery.trim()) {
       setSearchResults([]);
       setIsSearching(false);
+      setShowSearchDropdown(false);
       return;
     }
 
     const timer = setTimeout(async () => {
       setIsSearching(true);
       try {
-        const results = await getCustomers({ search: searchQuery.trim(), limitCount: 8 });
+        const results = await getCustomers({ search: searchQuery.trim(), limitCount: 12 });
         setSearchResults(results);
         setShowSearchDropdown(true);
       } catch (e) {
@@ -99,7 +101,7 @@ export function Header({
       } finally {
         setIsSearching(false);
       }
-    }, 250);
+    }, 200);
 
     return () => clearTimeout(timer);
   }, [searchQuery]);
@@ -107,7 +109,9 @@ export function Header({
   // Click outside listener
   useEffect(() => {
     function handleClickOutside(event) {
-      if (searchRef.current && !searchRef.current.contains(event.target)) {
+      const clickedInsideDesktop = searchRef.current && searchRef.current.contains(event.target);
+      const clickedInsideMobile = mobileSearchRef.current && mobileSearchRef.current.contains(event.target);
+      if (!clickedInsideDesktop && !clickedInsideMobile) {
         setShowSearchDropdown(false);
       }
       if (notifRef.current && !notifRef.current.contains(event.target)) {
@@ -340,7 +344,7 @@ export function Header({
       </div>
 
       {/* Mobile Global Search Bar (< md) */}
-      <div className="md:hidden mt-2.5 relative max-w-7xl mx-auto">
+      <div ref={mobileSearchRef} className="md:hidden mt-2.5 relative max-w-7xl mx-auto">
         <div className="relative">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none" />
           <input
